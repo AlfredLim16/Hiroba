@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/config.php';
@@ -96,16 +97,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
       // Step 1: Seller Approves Order (pending -> in_progress)
       if ($action === 'approve_order' && $isSeller && $currentStatus === 'pending') {
-        dbTransaction(function (PDO $db) use ($orderId, $userId) {
-          $update = $db->prepare('UPDATE orders SET status = \'in_progress\', updated_at = NOW() WHERE id = :id');
-          $update->execute([':id' => $orderId]);
-
-          $audit = $db->prepare('
-            INSERT INTO order_status_history (order_id, from_status, to_status, changed_by, reason)
-            VALUES (:order_id, \'pending\', \'in_progress\', :user_id, \'Order approved and accepted by seller.\')
-          ');
-          $audit->execute([':order_id' => $orderId, ':user_id' => $userId]);
-        });
+        $update = $pdo->prepare('
+          UPDATE orders 
+          SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() 
+          WHERE id = :id
+        ');
+        $update->execute([':user_id' => $userId, ':id' => $orderId]);
 
         setFlash('success', 'Order has been approved! You may now begin work.');
         redirect('order.php?id=' . $orderId);
@@ -120,27 +117,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
           $canCancel = false;
           if ($currentStatus === 'pending') {
-            $canCancel = true; // Either buyer or seller can cancel/reject
+            $canCancel = true;
           } elseif ($currentStatus === 'in_progress' && $isBuyer) {
-            $canCancel = true; // Buyer can cancel during in_progress
+            $canCancel = true;
           }
 
           if ($canCancel) {
-            dbTransaction(function (PDO $db) use ($orderId, $currentStatus, $userId, $reason) {
-              $update = $db->prepare('UPDATE orders SET status = \'cancelled\', updated_at = NOW() WHERE id = :id');
-              $update->execute([':id' => $orderId]);
-
-              $audit = $db->prepare('
-                INSERT INTO order_status_history (order_id, from_status, to_status, changed_by, reason)
-                VALUES (:order_id, :from_status, \'cancelled\', :user_id, :reason)
-              ');
-              $audit->execute([
-                ':order_id' => $orderId,
-                ':from_status' => $currentStatus,
-                ':user_id' => $userId,
-                ':reason' => $reason
-              ]);
-            });
+            $update = $pdo->prepare('
+              UPDATE orders 
+              SET status = \'cancelled\', last_changed_by = :user_id, cancelled_reason = :reason, updated_at = NOW() 
+              WHERE id = :id
+            ');
+            $update->execute([
+              ':user_id' => $userId,
+              ':reason' => $reason,
+              ':id' => $orderId
+            ]);
 
             setFlash('info', 'The order has been cancelled.');
             redirect('order.php?id=' . $orderId);
@@ -155,9 +147,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($deliverableUrl === '' || !filter_var($deliverableUrl, FILTER_VALIDATE_URL)) {
           $orderError = 'Please provide a valid cloud deliverable URL (e.g. Google Drive, Figma, GitHub).';
         } else {
-          // Execute sp_submit_order_deliverable
           $subStmt = $pdo->prepare('
-            CALL sp_submit_order_deliverable(:order_id, :seller_id, :url, :notes)
+            CALL submit_order_deliverable(:order_id, :seller_id, :url, :notes)
           ');
           $subStmt->execute([
             ':order_id' => $orderId,
@@ -174,16 +165,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       // Step 6: Buyer Accepts Work (submitted -> completed)
       elseif ($action === 'accept_work' && $isBuyer && $currentStatus === 'submitted') {
-        dbTransaction(function (PDO $db) use ($orderId, $userId) {
-          $update = $db->prepare('UPDATE orders SET status = \'completed\', updated_at = NOW() WHERE id = :id');
-          $update->execute([':id' => $orderId]);
-
-          $audit = $db->prepare('
-            INSERT INTO order_status_history (order_id, from_status, to_status, changed_by, reason)
-            VALUES (:order_id, \'submitted\', \'completed\', :user_id, \'Deliverable approved and accepted by buyer.\')
-          ');
-          $audit->execute([':order_id' => $orderId, ':user_id' => $userId]);
-        });
+        $update = $pdo->prepare('
+          UPDATE orders 
+          SET status = \'completed\', last_changed_by = :user_id, updated_at = NOW() 
+          WHERE id = :id
+        ');
+        $update->execute([':user_id' => $userId, ':id' => $orderId]);
 
         setFlash('success', 'Congratulations! You have accepted the deliverable and marked the order as completed.');
         redirect('order.php?id=' . $orderId);
@@ -195,24 +182,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $orderError = 'Please provide specific revision instructions for the seller.';
         } else {
           dbTransaction(function (PDO $db) use ($orderId, $userId, $reason) {
+            // Triggers increment_revision_count on orders
+            $msg = $db->prepare('
+              INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at)
+              VALUES (:order_id, :sender_id, \'revision_note\', :content, NOW())
+            ');
+            $msg->execute([
+              ':order_id' => $orderId,
+              ':sender_id' => $userId,
+              ':content' => $reason
+            ]);
+
+            // Triggers audit_order_status_change on orders
             $update = $db->prepare('
               UPDATE orders 
-              SET status = \'in_progress\', 
-                  revision_count = revision_count + 1, 
-                  updated_at = NOW() 
+              SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() 
               WHERE id = :id
             ');
-            $update->execute([':id' => $orderId]);
-
-            $audit = $db->prepare('
-              INSERT INTO order_status_history (order_id, from_status, to_status, changed_by, reason)
-              VALUES (:order_id, \'submitted\', \'in_progress\', :user_id, :reason)
-            ');
-            $audit->execute([
-              ':order_id' => $orderId,
-              ':user_id' => $userId,
-              ':reason' => 'Revision requested: ' . $reason
-            ]);
+            $update->execute([':user_id' => $userId, ':id' => $orderId]);
           });
 
           setFlash('warn', 'Change request submitted. The order is now back In Progress.');
@@ -290,8 +277,8 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
   <!-- 4-Step Progress Tracker Stepper -->
   <?php if ($order['status'] !== 'cancelled'): ?>
     <?php
-      $steps = ['pending' => 1, 'in_progress' => 2, 'submitted' => 3, 'completed' => 4];
-      $currentStepNum = $steps[$order['status']] ?? 1;
+    $steps = ['pending' => 1, 'in_progress' => 2, 'submitted' => 3, 'completed' => 4];
+    $currentStepNum = $steps[$order['status']] ?? 1;
     ?>
     <div class="stepper mb-5">
       <div class="stepper__step <?= $currentStepNum > 1 ? 'done' : ($currentStepNum === 1 ? 'current' : '') ?>">

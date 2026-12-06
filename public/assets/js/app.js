@@ -118,7 +118,6 @@ function initSkeletonTransitions() {
 function initHorizontalScroll() {
   const rows = document.querySelectorAll('.nav-pill-row');
   rows.forEach(function (row) {
-    // 1. Mouse wheel translation (vertical wheel scrolls horizontally)
     row.addEventListener('wheel', function (e) {
       if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         e.preventDefault();
@@ -126,13 +125,14 @@ function initHorizontalScroll() {
       }
     }, { passive: false });
 
-    // 2. Click and drag interaction
     let isDown = false;
+    let hasDragged = false;
     let startX = 0;
     let scrollLeft = 0;
 
     row.addEventListener('mousedown', function (e) {
       isDown = true;
+      hasDragged = false;
       startX = e.pageX - row.offsetLeft;
       scrollLeft = row.scrollLeft;
     });
@@ -149,11 +149,25 @@ function initHorizontalScroll() {
       if (!isDown) {
         return;
       }
-      e.preventDefault();
       const x = e.pageX - row.offsetLeft;
+      if (Math.abs(x - startX) > 5) {
+        hasDragged = true;
+      }
+      if (!hasDragged) {
+        return;
+      }
+      e.preventDefault();
       const walk = (x - startX) * 1.5;
       row.scrollLeft = scrollLeft - walk;
     });
+
+    row.addEventListener('click', function (e) {
+      if (hasDragged) {
+        e.preventDefault();
+        e.stopPropagation();
+        hasDragged = false;
+      }
+    }, true);
   });
 }
 

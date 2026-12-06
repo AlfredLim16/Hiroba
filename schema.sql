@@ -1,42 +1,25 @@
-CREATE DATABASE IF NOT EXISTS hiroba
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
+CREATE DATABASE hiroba;
 USE hiroba;
 
-DROP TABLE IF EXISTS audit_logs;
-DROP TABLE IF EXISTS login_logs;
-DROP TABLE IF EXISTS reports;
-DROP TABLE IF EXISTS order_status_history;
-DROP TABLE IF EXISTS order_deliverables;
-DROP TABLE IF EXISTS order_messages;
-DROP TABLE IF EXISTS orders;
-DROP TABLE IF EXISTS service_images;
-DROP TABLE IF EXISTS services;
-DROP TABLE IF EXISTS categories;
-DROP TABLE IF EXISTS seller_profiles;
-DROP TABLE IF EXISTS users;
-
+-- CREATE USERS TABLE
 CREATE TABLE users (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(80) NOT NULL,
-  email VARCHAR(190) NOT NULL,
+  email VARCHAR(190) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
   is_admin TINYINT(1) NOT NULL DEFAULT 0,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
-  failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  failed_attempts INT NOT NULL DEFAULT 0,
   locked_until DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_users_email (email),
-  KEY idx_users_status (is_active, locked_until)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
 
+-- CREATE SELLER PROFILES TABLE
 CREATE TABLE seller_profiles (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  user_id INT UNSIGNED NOT NULL,
-  student_id VARCHAR(30) NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL UNIQUE,
+  student_id VARCHAR(30) NOT NULL UNIQUE,
   id_card_path VARCHAR(255) NOT NULL,
   bio TEXT NOT NULL,
   photo_path VARCHAR(255) NOT NULL,
@@ -47,184 +30,153 @@ CREATE TABLE seller_profiles (
   verified_at DATETIME NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_seller_user (user_id),
-  UNIQUE KEY uq_seller_student_id (student_id),
-  KEY idx_seller_status (status),
-  CONSTRAINT fk_seller_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
 
+-- CREATE CATEGORIES TABLE
 CREATE TABLE categories (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name VARCHAR(50) NOT NULL,
-  slug VARCHAR(50) NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(50) NOT NULL UNIQUE,
+  slug VARCHAR(50) NOT NULL UNIQUE,
   description VARCHAR(255) NULL,
   status ENUM('active', 'hidden') NOT NULL DEFAULT 'active',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_categories_name (name),
-  UNIQUE KEY uq_categories_slug (slug),
-  KEY idx_categories_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
+-- CREATE SERVICES TABLE
 CREATE TABLE services (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  seller_id INT UNSIGNED NOT NULL,
-  category_id INT UNSIGNED NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  seller_id INT NOT NULL,
+  category_id INT NOT NULL,
   title VARCHAR(80) NOT NULL,
-  slug VARCHAR(90) NOT NULL,
+  slug VARCHAR(90) NOT NULL UNIQUE,
   description TEXT NOT NULL,
   price DECIMAL(10,2) NOT NULL,
-  delivery_days TINYINT UNSIGNED NOT NULL DEFAULT 3,
+  delivery_days INT NOT NULL DEFAULT 3,
   requirements TEXT NULL,
   status ENUM('active', 'hidden') NOT NULL DEFAULT 'active',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_services_slug (slug),
-  KEY idx_services_plaza (status, created_at),
-  KEY idx_services_category (category_id, status),
-  KEY idx_services_seller (seller_id),
-  CONSTRAINT fk_services_seller FOREIGN KEY (seller_id) REFERENCES users (id) ON DELETE RESTRICT,
-  CONSTRAINT fk_services_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT,
-  CONSTRAINT chk_services_price CHECK (price >= 1.00 AND price <= 50000.00),
-  CONSTRAINT chk_services_delivery_days CHECK (delivery_days >= 1 AND delivery_days <= 30)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (seller_id) REFERENCES users(id),
+  FOREIGN KEY (category_id) REFERENCES categories(id)
+);
 
+-- CREATE SERVICE IMAGES TABLE
 CREATE TABLE service_images (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  service_id INT UNSIGNED NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  service_id INT NOT NULL,
   image_path VARCHAR(255) NOT NULL,
   is_primary TINYINT(1) NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_service_images_service (service_id, is_primary),
-  CONSTRAINT fk_service_images_service FOREIGN KEY (service_id) REFERENCES services (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (service_id) REFERENCES services(id)
+);
 
+-- CREATE ORDERS TABLE
 CREATE TABLE orders (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  order_number VARCHAR(32) NOT NULL,
-  service_id INT UNSIGNED NOT NULL,
-  buyer_id INT UNSIGNED NOT NULL,
-  seller_id INT UNSIGNED NOT NULL,
-  last_changed_by INT UNSIGNED NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_number VARCHAR(32) NOT NULL UNIQUE,
+  service_id INT NOT NULL,
+  buyer_id INT NOT NULL,
+  seller_id INT NOT NULL,
+  last_changed_by INT NULL,
   title_at_order VARCHAR(80) NOT NULL,
   price_at_order DECIMAL(10,2) NOT NULL,
-  delivery_days_at_order TINYINT UNSIGNED NOT NULL,
+  delivery_days_at_order INT NOT NULL,
   status ENUM('pending', 'in_progress', 'submitted', 'completed', 'cancelled') NOT NULL DEFAULT 'pending',
-  revision_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  revision_count INT NOT NULL DEFAULT 0,
   cancelled_reason VARCHAR(255) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_orders_order_number (order_number),
-  KEY idx_orders_buyer (buyer_id, created_at),
-  KEY idx_orders_seller (seller_id, created_at),
-  KEY idx_orders_service (service_id),
-  KEY idx_orders_status (status),
-  CONSTRAINT fk_orders_service FOREIGN KEY (service_id) REFERENCES services (id) ON DELETE RESTRICT,
-  CONSTRAINT fk_orders_buyer FOREIGN KEY (buyer_id) REFERENCES users (id) ON DELETE RESTRICT,
-  CONSTRAINT fk_orders_seller FOREIGN KEY (seller_id) REFERENCES users (id) ON DELETE RESTRICT,
-  CONSTRAINT fk_orders_last_changed_by FOREIGN KEY (last_changed_by) REFERENCES users (id) ON DELETE SET NULL,
-  CONSTRAINT chk_orders_price CHECK (price_at_order >= 1.00),
-  CONSTRAINT chk_orders_not_self_buy CHECK (buyer_id != seller_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (service_id) REFERENCES services(id),
+  FOREIGN KEY (buyer_id) REFERENCES users(id),
+  FOREIGN KEY (seller_id) REFERENCES users(id),
+  FOREIGN KEY (last_changed_by) REFERENCES users(id)
+);
 
+-- CREATE ORDER MESSAGES TABLE
 CREATE TABLE order_messages (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  order_id INT UNSIGNED NOT NULL,
-  sender_id INT UNSIGNED NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  sender_id INT NOT NULL,
   message_type ENUM('initial_brief', 'revision_note', 'general') NOT NULL DEFAULT 'general',
   content TEXT NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_order_messages_order (order_id, created_at),
-  CONSTRAINT fk_order_messages_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
-  CONSTRAINT fk_order_messages_sender FOREIGN KEY (sender_id) REFERENCES users (id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (sender_id) REFERENCES users(id)
+);
 
+-- CREATE ORDER DELIVERABLES TABLE
 CREATE TABLE order_deliverables (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  order_id INT UNSIGNED NOT NULL,
-  seller_id INT UNSIGNED NOT NULL,
-  version TINYINT UNSIGNED NOT NULL DEFAULT 1,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  seller_id INT NOT NULL,
+  version INT NOT NULL DEFAULT 1,
   deliverable_url VARCHAR(500) NOT NULL,
   notes TEXT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_deliverable_order_version (order_id, version),
-  KEY idx_order_deliverables_order (order_id),
-  CONSTRAINT fk_order_deliverables_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
-  CONSTRAINT fk_order_deliverables_seller FOREIGN KEY (seller_id) REFERENCES users (id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  UNIQUE (order_id, version),
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (seller_id) REFERENCES users(id)
+);
 
+-- CREATE ORDER STATUS HISTORY TABLE
 CREATE TABLE order_status_history (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  order_id INT UNSIGNED NOT NULL,
-  changed_by INT UNSIGNED NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  changed_by INT NOT NULL,
   from_status VARCHAR(20) NOT NULL DEFAULT '',
   to_status VARCHAR(20) NOT NULL,
   reason VARCHAR(255) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_history_order (order_id, created_at),
-  CONSTRAINT fk_history_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
-  CONSTRAINT fk_history_user FOREIGN KEY (changed_by) REFERENCES users (id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (order_id) REFERENCES orders(id),
+  FOREIGN KEY (changed_by) REFERENCES users(id)
+);
 
+-- CREATE REPORTS TABLE
 CREATE TABLE reports (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  reporter_id INT UNSIGNED NOT NULL,
-  service_id INT UNSIGNED NOT NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  reporter_id INT NOT NULL,
+  service_id INT NOT NULL,
   reason ENUM('academic_dishonesty', 'prohibited_item', 'scam_spam', 'inappropriate_content', 'other') NOT NULL,
   details VARCHAR(500) NULL,
   status ENUM('pending', 'reviewed', 'dismissed', 'action_taken') NOT NULL DEFAULT 'pending',
   admin_notes VARCHAR(255) NULL,
-  resolved_by INT UNSIGNED NULL,
+  resolved_by INT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_reports_status (status, created_at),
-  KEY idx_reports_service (service_id),
-  CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users (id) ON DELETE CASCADE,
-  CONSTRAINT fk_reports_service FOREIGN KEY (service_id) REFERENCES services (id) ON DELETE CASCADE,
-  CONSTRAINT fk_reports_admin FOREIGN KEY (resolved_by) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (reporter_id) REFERENCES users(id),
+  FOREIGN KEY (service_id) REFERENCES services(id),
+  FOREIGN KEY (resolved_by) REFERENCES users(id)
+);
 
+-- CREATE LOGIN LOGS TABLE
 CREATE TABLE login_logs (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  user_id INT UNSIGNED NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NULL,
   email_attempted VARCHAR(190) NOT NULL,
   ip_address VARCHAR(45) NOT NULL,
   user_agent VARCHAR(255) NULL,
   status ENUM('success', 'failed', 'locked') NOT NULL,
   failure_reason VARCHAR(100) NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_login_logs_email (email_attempted, created_at),
-  KEY idx_login_logs_user (user_id),
-  KEY idx_login_logs_status (status, created_at),
-  CONSTRAINT fk_login_logs_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (user_id) REFERENCES users(id)
+);
 
+-- CREATE AUDIT LOGS TABLE
 CREATE TABLE audit_logs (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  actor_id INT UNSIGNED NULL,
+  id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  actor_id INT NULL,
   action VARCHAR(50) NOT NULL,
   entity_type VARCHAR(50) NOT NULL,
-  entity_id INT UNSIGNED NOT NULL,
+  entity_id INT NOT NULL,
   details VARCHAR(500) NULL,
   ip_address VARCHAR(45) NOT NULL,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  KEY idx_audit_logs_actor (actor_id, created_at),
-  KEY idx_audit_logs_entity (entity_type, entity_id),
-  KEY idx_audit_logs_action (action, created_at),
-  CONSTRAINT fk_audit_logs_actor FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  FOREIGN KEY (actor_id) REFERENCES users(id)
+);
 
-CREATE OR REPLACE VIEW vw_plaza_services AS
+-- CREATE VIEW FOR PLAZA SERVICES
+CREATE VIEW plaza_services AS
 SELECT 
   s.id AS service_id,
   s.title,
@@ -248,7 +200,8 @@ JOIN seller_profiles sp ON u.id = sp.user_id
 LEFT JOIN service_images img ON s.id = img.service_id AND img.is_primary = 1
 WHERE s.status = 'active' AND sp.status = 'approved' AND c.status = 'active';
 
-CREATE OR REPLACE VIEW vw_order_details AS
+-- CREATE VIEW FOR ORDER DETAILS
+CREATE VIEW order_details AS
 SELECT 
   o.id AS order_id,
   o.order_number,
@@ -271,7 +224,8 @@ JOIN users buyer ON o.buyer_id = buyer.id
 JOIN users seller ON o.seller_id = seller.id
 LEFT JOIN seller_profiles sp ON seller.id = sp.user_id;
 
-CREATE OR REPLACE VIEW vw_admin_pending_sellers AS
+-- CREATE VIEW FOR ADMIN PENDING SELLERS
+CREATE VIEW admin_pending_sellers AS
 SELECT 
   sp.id AS profile_id,
   u.id AS user_id,
@@ -286,9 +240,9 @@ FROM seller_profiles sp
 JOIN users u ON sp.user_id = u.id
 WHERE sp.status = 'pending';
 
-DROP TRIGGER IF EXISTS trg_orders_audit_status_change;
+-- CREATE TRIGGER FOR AUDIT ORDER STATUS CHANGE
 DELIMITER $$
-CREATE TRIGGER trg_orders_audit_status_change
+CREATE TRIGGER audit_order_status_change
 AFTER UPDATE ON orders
 FOR EACH ROW
 BEGIN
@@ -312,9 +266,9 @@ BEGIN
 END$$
 DELIMITER ;
 
-DROP TRIGGER IF EXISTS trg_auto_increment_revision_count;
+-- CREATE TRIGGER FOR INCREMENT REVISION COUNT
 DELIMITER $$
-CREATE TRIGGER trg_auto_increment_revision_count
+CREATE TRIGGER increment_revision_count
 AFTER INSERT ON order_messages
 FOR EACH ROW
 BEGIN
@@ -326,20 +280,20 @@ BEGIN
 END$$
 DELIMITER ;
 
-DROP PROCEDURE IF EXISTS sp_place_order;
+-- CREATE STORED PROCEDURE FOR PLACE ORDER
 DELIMITER $$
-CREATE PROCEDURE sp_place_order(
-  IN p_service_id INT UNSIGNED,
-  IN p_buyer_id INT UNSIGNED,
+CREATE PROCEDURE place_order(
+  IN p_service_id INT,
+  IN p_buyer_id INT,
   IN p_initial_brief TEXT,
-  OUT p_new_order_id INT UNSIGNED,
+  OUT p_new_order_id INT,
   OUT p_order_number VARCHAR(32)
 )
 BEGIN
-  DECLARE v_seller_id INT UNSIGNED;
+  DECLARE v_seller_id INT;
   DECLARE v_title VARCHAR(80);
   DECLARE v_price DECIMAL(10,2);
-  DECLARE v_delivery_days TINYINT UNSIGNED;
+  DECLARE v_delivery_days INT;
   DECLARE v_generated_num VARCHAR(32);
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -354,7 +308,7 @@ BEGIN
     INTO v_seller_id, v_title, v_price, v_delivery_days
     FROM services
    WHERE id = p_service_id AND status = 'active'
-   FOR UPDATE;
+   LIMIT 1;
 
   IF v_seller_id IS NULL THEN
     SIGNAL SQLSTATE '45000'
@@ -393,18 +347,18 @@ BEGIN
 END$$
 DELIMITER ;
 
-DROP PROCEDURE IF EXISTS sp_submit_order_deliverable;
+-- CREATE STORED PROCEDURE FOR SUBMIT ORDER DELIVERABLE
 DELIMITER $$
-CREATE PROCEDURE sp_submit_order_deliverable(
-  IN p_order_id INT UNSIGNED,
-  IN p_seller_id INT UNSIGNED,
+CREATE PROCEDURE submit_order_deliverable(
+  IN p_order_id INT,
+  IN p_seller_id INT,
   IN p_deliverable_url VARCHAR(500),
   IN p_notes TEXT
 )
 BEGIN
   DECLARE v_current_status VARCHAR(20);
-  DECLARE v_authorized_seller INT UNSIGNED;
-  DECLARE v_next_version TINYINT UNSIGNED;
+  DECLARE v_authorized_seller INT;
+  DECLARE v_next_version INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -417,8 +371,8 @@ BEGIN
   SELECT status, seller_id 
     INTO v_current_status, v_authorized_seller
     FROM orders 
-   WHERE id = p_order_id 
-   FOR UPDATE;
+   WHERE id = p_order_id
+   LIMIT 1;
 
   IF v_authorized_seller IS NULL OR v_authorized_seller != p_seller_id THEN
     SIGNAL SQLSTATE '45000'
@@ -449,9 +403,9 @@ BEGIN
 END$$
 DELIMITER ;
 
-DROP PROCEDURE IF EXISTS sp_record_login_attempt;
+-- CREATE STORED PROCEDURE FOR RECORD LOGIN ATTEMPT
 DELIMITER $$
-CREATE PROCEDURE sp_record_login_attempt(
+CREATE PROCEDURE record_login_attempt(
   IN p_email VARCHAR(190),
   IN p_ip_address VARCHAR(45),
   IN p_user_agent VARCHAR(255),
@@ -459,8 +413,8 @@ CREATE PROCEDURE sp_record_login_attempt(
   IN p_failure_reason VARCHAR(100)
 )
 BEGIN
-  DECLARE v_user_id INT UNSIGNED;
-  DECLARE v_current_attempts TINYINT UNSIGNED;
+  DECLARE v_user_id INT;
+  DECLARE v_current_attempts INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -473,8 +427,8 @@ BEGIN
   SELECT id, failed_attempts 
     INTO v_user_id, v_current_attempts
     FROM users 
-   WHERE email = p_email 
-   FOR UPDATE;
+   WHERE email = p_email
+   LIMIT 1;
 
   INSERT INTO login_logs (
     user_id, email_attempted, ip_address, user_agent, status, failure_reason, created_at

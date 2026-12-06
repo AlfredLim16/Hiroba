@@ -404,7 +404,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Vetting Queue
 $pendingSellers = [];
 if ($activeTab === 'vetting') {
-  $vettingStmt = $pdo->query('SELECT * FROM vw_admin_pending_sellers ORDER BY applied_at ASC');
+  $vettingStmt = $pdo->query('SELECT * FROM admin_pending_sellers ORDER BY applied_at ASC');
   $pendingSellers = $vettingStmt->fetchAll();
 }
 

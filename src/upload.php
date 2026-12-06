@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -15,7 +16,8 @@ require_once __DIR__ . '/config.php';
  * @param array<string, mixed> $file Element from $_FILES array
  * @return array{valid: bool, mime?: string, width?: int, height?: int, error?: string}
  */
-function validateImageUpload(array $file): array {
+function validateImageUpload(array $file): array
+{
     if (!isset($file['error']) || is_array($file['error'])) {
         return ['valid' => false, 'error' => 'Invalid file upload parameters.'];
     }
@@ -85,7 +87,8 @@ function validateImageUpload(array $file): array {
  * @param int $maxDimension Maximum width/height bounding box (default 1200px)
  * @return array{success: bool, path?: string, error?: string}
  */
-function processAndSaveImage(array $file, string $subDirectory = '', int $maxDimension = 1200): array {
+function processAndSaveImage(array $file, string $subDirectory = '', int $maxDimension = 1200): array
+{
     $validation = validateImageUpload($file);
     if (!$validation['valid']) {
         return [
@@ -159,7 +162,10 @@ function processAndSaveImage(array $file, string $subDirectory = '', int $maxDim
     imagecopyresampled(
         $canvas,
         $sourceImage,
-        0, 0, 0, 0,
+        0,
+        0,
+        0,
+        0,
         $targetWidth,
         $targetHeight,
         $origWidth,
@@ -220,7 +226,8 @@ function processAndSaveImage(array $file, string $subDirectory = '', int $maxDim
 /**
  * Remove an uploaded image from storage while preventing directory traversal attacks.
  */
-function deleteUploadedImage(string $relativePath): bool {
+function deleteUploadedImage(string $relativePath): bool
+{
     $cleanRel = str_replace(['..', '\\'], ['', '/'], ltrim($relativePath, '/'));
     if ($cleanRel === '') {
         return false;
@@ -232,4 +239,29 @@ function deleteUploadedImage(string $relativePath): bool {
     }
 
     return false;
+}
+
+/**
+ * Compatibility wrapper returning web-accessible 'uploads/...' path and 'message' key.
+ *
+ * @param array<string, mixed> $file
+ * @param string $subDirectory
+ * @param int $maxDimension
+ * @return array{success: bool, path?: string, message?: string}
+ */
+function processImageUpload(array $file, string $subDirectory = '', int $maxDimension = 1200): array
+{
+    $result = processAndSaveImage($file, $subDirectory, $maxDimension);
+
+    if (!$result['success']) {
+        return [
+            'success' => false,
+            'message' => $result['error'] ?? 'Image upload failed.'
+        ];
+    }
+
+    return [
+        'success' => true,
+        'path' => 'uploads/' . ltrim((string)$result['path'], '/')
+    ];
 }

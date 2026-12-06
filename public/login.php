@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/config.php';
@@ -29,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $loginResult = attemptLogin($emailInput, $passwordInput, $rememberEmail);
 
       if ($loginResult['success']) {
-        setFlash('success', 'Welcome back, ' . ($loginResult['user']['name'] ?? 'Student') . '!');
+        setFlash('success', 'Welcome back, ' . ($_SESSION['user_name'] ?? 'Student') . '!');
         if (isAdmin()) {
           redirect('admin.php');
         } else {
@@ -70,44 +71,41 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
 
           <div class="mb-3">
             <label for="login-email" class="form-label">University Email Address</label>
-            <input 
-              type="email" 
-              name="email" 
-              id="login-email" 
-              class="form-control <?= ($errorMessage !== '' ? 'is-invalid' : '') ?>" 
-              placeholder="e.g., student@campus.edu.ph" 
-              value="<?= e($emailInput) ?>" 
-              required 
+            <input
+              type="email"
+              name="email"
+              id="login-email"
+              class="form-control <?= ($errorMessage !== '' ? 'is-invalid' : '') ?>"
+              placeholder="e.g., student@campus.edu.ph"
+              value="<?= e($emailInput) ?>"
+              required
               autocomplete="email"
-              autofocus
-            >
+              autofocus>
           </div>
 
           <div class="mb-3">
             <div class="d-flex justify-content-between align-items-center">
               <label for="login-password" class="form-label mb-0">Password</label>
             </div>
-            <input 
-              type="password" 
-              name="password" 
-              id="login-password" 
-              class="form-control mt-1 <?= ($errorMessage !== '' ? 'is-invalid' : '') ?>" 
-              placeholder="Enter your account password" 
-              required 
-              autocomplete="current-password"
-            >
+            <input
+              type="password"
+              name="password"
+              id="login-password"
+              class="form-control mt-1 <?= ($errorMessage !== '' ? 'is-invalid' : '') ?>"
+              placeholder="Enter your account password"
+              required
+              autocomplete="current-password">
           </div>
 
           <div class="d-flex justify-content-between align-items-center mb-4">
             <div class="form-check">
-              <input 
-                class="form-check-input" 
-                type="checkbox" 
-                name="remember_email" 
-                id="remember_email" 
-                value="1" 
-                <?= ($savedEmail !== '' ? 'checked' : '') ?>
-              >
+              <input
+                class="form-check-input"
+                type="checkbox"
+                name="remember_email"
+                id="remember_email"
+                value="1"
+                <?= ($savedEmail !== '' ? 'checked' : '') ?>>
               <label class="form-check-label small text-muted" for="remember_email">
                 Remember my email
               </label>

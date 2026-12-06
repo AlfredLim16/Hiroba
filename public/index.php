@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/config.php';
@@ -52,7 +53,7 @@ $whereClause = implode(' AND ', $whereConditions);
 // 2. Count Total Matching Services for Pagination
 $countSql = '
   SELECT COUNT(*) AS total_count
-  FROM vw_plaza_services
+  FROM plaza_services
   WHERE ' . $whereClause;
 
 $countStmt = $pdo->prepare($countSql);
@@ -81,7 +82,7 @@ $servicesSql = '
     student_id,
     primary_image_path,
     created_at
-  FROM vw_plaza_services
+  FROM plaza_services
   WHERE ' . $whereClause . '
   ORDER BY created_at DESC
   LIMIT :limit OFFSET :offset
@@ -147,14 +148,13 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
       <div class="col-12 col-md-9 col-lg-10">
         <div class="search-box">
           <?= renderIcon('search', 'search-box__icon') ?>
-          <input 
-            type="search" 
-            name="q" 
-            class="search-box__input" 
-            placeholder="Search by skill, deliverable title, or description..." 
+          <input
+            type="search"
+            name="q"
+            class="search-box__input"
+            placeholder="Search by skill, deliverable title, or description..."
             value="<?= e($searchKeyword) ?>"
-            aria-label="Search campus services"
-          >
+            aria-label="Search campus services">
         </div>
       </div>
       <div class="col-12 col-md-3 col-lg-2 d-grid">
@@ -166,24 +166,22 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
 
     <!-- Horizontal Category Filter Pills -->
     <nav class="nav-pill-row" aria-label="Category Filter">
-      <a 
-        href="<?= e(url('index.php' . ($searchKeyword !== '' ? '?q=' . urlencode($searchKeyword) : ''))) ?>" 
-        class="nav-tab-pill <?= $categoryId === 0 ? 'active' : '' ?>"
-      >
+      <a
+        href="<?= e(url('index.php' . ($searchKeyword !== '' ? '?q=' . urlencode($searchKeyword) : ''))) ?>"
+        class="nav-tab-pill <?= $categoryId === 0 ? 'active' : '' ?>">
         All Categories
       </a>
       <?php foreach ($categories as $cat): ?>
         <?php
-          $catUrlParams = ['category' => (int)$cat['id']];
-          if ($searchKeyword !== '') {
-            $catUrlParams['q'] = $searchKeyword;
-          }
-          $isActive = ($categoryId === (int)$cat['id']);
+        $catUrlParams = ['category' => (int)$cat['id']];
+        if ($searchKeyword !== '') {
+          $catUrlParams['q'] = $searchKeyword;
+        }
+        $isActive = ($categoryId === (int)$cat['id']);
         ?>
-        <a 
-          href="<?= e(url('index.php?' . http_build_query($catUrlParams))) ?>" 
-          class="nav-tab-pill <?= $isActive ? 'active' : '' ?>"
-        >
+        <a
+          href="<?= e(url('index.php?' . http_build_query($catUrlParams))) ?>"
+          class="nav-tab-pill <?= $isActive ? 'active' : '' ?>">
           <?= e($cat['name']) ?> (<?= (int)$cat['active_services_count'] ?>)
         </a>
       <?php endforeach; ?>
@@ -215,12 +213,11 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
               <a href="<?= e(url('service.php?id=' . (int)$service['service_id'])) ?>" class="text-decoration-none color-inherit d-flex flex-column h-100">
                 <div class="thumb-wrapper">
                   <?php if (!empty($service['primary_image_path']) && file_exists(__DIR__ . '/' . $service['primary_image_path'])): ?>
-                    <img 
-                      src="<?= e(url($service['primary_image_path'])) ?>" 
-                      alt="<?= e($service['title']) ?>" 
+                    <img
+                      src="<?= e(url($service['primary_image_path'])) ?>"
+                      alt="<?= e($service['title']) ?>"
                       class="thumb"
-                      loading="lazy"
-                    >
+                      loading="lazy">
                   <?php else: ?>
                     <div class="thumb-placeholder w-100 h-100 d-flex flex-column align-items-center justify-content-center" aria-hidden="true">
                       <?= renderIcon('badge', 'icon--xl text-muted') ?>
@@ -262,9 +259,9 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
           <ul class="pagination gap-1">
             <?php if ($currentPage > 1): ?>
               <?php
-                $prevParams = ['page' => $currentPage - 1];
-                if ($categoryId > 0) $prevParams['category'] = $categoryId;
-                if ($searchKeyword !== '') $prevParams['q'] = $searchKeyword;
+              $prevParams = ['page' => $currentPage - 1];
+              if ($categoryId > 0) $prevParams['category'] = $categoryId;
+              if ($searchKeyword !== '') $prevParams['q'] = $searchKeyword;
               ?>
               <li class="page-item">
                 <a class="page-link btn-tactile btn-outline" href="<?= e(url('index.php?' . http_build_query($prevParams))) ?>">
@@ -275,15 +272,14 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
 
             <?php for ($p = 1; $p <= $totalPages; $p++): ?>
               <?php
-                $pageParams = ['page' => $p];
-                if ($categoryId > 0) $pageParams['category'] = $categoryId;
-                if ($searchKeyword !== '') $pageParams['q'] = $searchKeyword;
+              $pageParams = ['page' => $p];
+              if ($categoryId > 0) $pageParams['category'] = $categoryId;
+              if ($searchKeyword !== '') $pageParams['q'] = $searchKeyword;
               ?>
               <li class="page-item">
-                <a 
-                  class="page-link btn-tactile <?= $p === $currentPage ? 'btn-accent' : 'btn-outline' ?>" 
-                  href="<?= e(url('index.php?' . http_build_query($pageParams))) ?>"
-                >
+                <a
+                  class="page-link btn-tactile <?= $p === $currentPage ? 'btn-accent' : 'btn-outline' ?>"
+                  href="<?= e(url('index.php?' . http_build_query($pageParams))) ?>">
                   <?= $p ?>
                 </a>
               </li>
@@ -291,9 +287,9 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
 
             <?php if ($currentPage < $totalPages): ?>
               <?php
-                $nextParams = ['page' => $currentPage + 1];
-                if ($categoryId > 0) $nextParams['category'] = $categoryId;
-                if ($searchKeyword !== '') $nextParams['q'] = $searchKeyword;
+              $nextParams = ['page' => $currentPage + 1];
+              if ($categoryId > 0) $nextParams['category'] = $categoryId;
+              if ($searchKeyword !== '') $nextParams['q'] = $searchKeyword;
               ?>
               <li class="page-item">
                 <a class="page-link btn-tactile btn-outline" href="<?= e(url('index.php?' . http_build_query($nextParams))) ?>">

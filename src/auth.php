@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -13,7 +14,8 @@ require_once __DIR__ . '/functions.php';
 /**
  * Initialize hardened session environment and enforce inactivity timeout.
  */
-function initSession(): void {
+function initSession(): void
+{
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
     }
@@ -45,7 +47,8 @@ function initSession(): void {
 /**
  * Check whether a user is currently authenticated.
  */
-function isLoggedIn(): bool {
+function isLoggedIn(): bool
+{
     initSession();
     return isset($_SESSION['user_id']) && (int)$_SESSION['user_id'] > 0;
 }
@@ -53,7 +56,8 @@ function isLoggedIn(): bool {
 /**
  * Retrieve active user ID.
  */
-function getCurrentUserId(): ?int {
+function getCurrentUserId(): ?int
+{
     initSession();
     return isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : null;
 }
@@ -63,7 +67,8 @@ function getCurrentUserId(): ?int {
  *
  * @return array<string, mixed>|null
  */
-function getCurrentUser(): ?array {
+function getCurrentUser(): ?array
+{
     $userId = getCurrentUserId();
     if ($userId === null) {
         return null;
@@ -94,14 +99,16 @@ function getCurrentUser(): ?array {
  *
  * @return array<string, mixed>|null
  */
-function currentUser(): ?array {
+function currentUser(): ?array
+{
     return getCurrentUser();
 }
 
 /**
  * Check whether authenticated user possesses administrator privileges.
  */
-function isAdmin(): bool {
+function isAdmin(): bool
+{
     $user = getCurrentUser();
     return $user !== null && (int)$user['is_admin'] === 1;
 }
@@ -109,7 +116,8 @@ function isAdmin(): bool {
 /**
  * Check whether authenticated user possesses an approved seller profile.
  */
-function isVerifiedSeller(): bool {
+function isVerifiedSeller(): bool
+{
     if (isAdmin()) {
         return false;
     }
@@ -123,7 +131,8 @@ function isVerifiedSeller(): bool {
  * @param int|null $userId
  * @return array<string, mixed>|null
  */
-function getSellerProfile(?int $userId = null): ?array {
+function getSellerProfile(?int $userId = null): ?array
+{
     $targetId = $userId ?? getCurrentUserId();
     if ($targetId === null) {
         return null;
@@ -136,7 +145,7 @@ function getSellerProfile(?int $userId = null): ?array {
 
     $stmt = dbQuery(
         'SELECT id, user_id, student_id, id_card_path, bio, photo_path, portfolio_url, contact_handle, status, admin_feedback, verified_at, created_at ' .
-        'FROM seller_profiles WHERE user_id = :user_id LIMIT 1',
+            'FROM seller_profiles WHERE user_id = :user_id LIMIT 1',
         [':user_id' => $targetId]
     );
 
@@ -149,7 +158,8 @@ function getSellerProfile(?int $userId = null): ?array {
 /**
  * Guard route: Require authenticated user session.
  */
-function requireLogin(): void {
+function requireLogin(): void
+{
     if (!isLoggedIn()) {
         setFlash('warning', 'Please sign in to access that section.');
         redirect('login.php');
@@ -159,7 +169,8 @@ function requireLogin(): void {
 /**
  * Guard route: Require unauthenticated guest state.
  */
-function requireGuest(): void {
+function requireGuest(): void
+{
     if (isLoggedIn()) {
         redirect('dashboard.php');
     }
@@ -168,7 +179,8 @@ function requireGuest(): void {
 /**
  * Guard route: Require administrator privileges.
  */
-function requireAdmin(): void {
+function requireAdmin(): void
+{
     requireLogin();
     if (!isAdmin()) {
         http_response_code(403);
@@ -180,7 +192,8 @@ function requireAdmin(): void {
 /**
  * Guard route: Require verified seller status.
  */
-function requireSeller(): void {
+function requireSeller(): void
+{
     requireLogin();
     if (isAdmin()) {
         setFlash('warning', 'Administrator accounts cannot act as sellers. Please create a separate student account to offer services.');
@@ -200,7 +213,8 @@ function requireSeller(): void {
  * @param bool $rememberEmail
  * @return array{success: bool, message: string}
  */
-function attemptLogin(string $email, string $password, bool $rememberEmail = false): array {
+function attemptLogin(string $email, string $password, bool $rememberEmail = false): array
+{
     initSession();
 
     $cleanEmail = mb_strtolower(trim($email));
@@ -217,8 +231,8 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
     // Check account status and lockout state
     $stmt = dbQuery(
         'SELECT id, name, email, password_hash, is_admin, is_active, failed_attempts, locked_until, ' .
-        'TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS seconds_remaining ' .
-        'FROM users WHERE email = :email LIMIT 1',
+            'TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS seconds_remaining ' .
+            'FROM users WHERE email = :email LIMIT 1',
         [':email' => $cleanEmail]
     );
 
@@ -227,7 +241,7 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
     if (!$user) {
         // Record failed attempt for non-existent account
         dbQuery(
-            'CALL sp_record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
+            'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
             [
                 ':email' => $cleanEmail,
                 ':ip_address' => $ipAddress,
@@ -249,7 +263,7 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
         $minutesLeft = (int)ceil($secondsRemaining / 60);
 
         dbQuery(
-            'CALL sp_record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
+            'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
             [
                 ':email' => $cleanEmail,
                 ':ip_address' => $ipAddress,
@@ -276,7 +290,7 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
     // Verify password hash
     if (!password_verify($password, (string)$user['password_hash'])) {
         dbQuery(
-            'CALL sp_record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
+            'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
             [
                 ':email' => $cleanEmail,
                 ':ip_address' => $ipAddress,
@@ -303,7 +317,7 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
 
     // Record successful login via stored procedure (resets failed_attempts and clears locked_until)
     dbQuery(
-        'CALL sp_record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
+        'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
         [
             ':email' => $cleanEmail,
             ':ip_address' => $ipAddress,
@@ -355,7 +369,8 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
  * @param string $password
  * @return array{success: bool, message: string, user_id?: int}
  */
-function registerStudent(string $name, string $email, string $password): array {
+function registerStudent(string $name, string $email, string $password): array
+{
     $cleanName = trim($name);
     $cleanEmail = mb_strtolower(trim($email));
 
@@ -393,7 +408,7 @@ function registerStudent(string $name, string $email, string $password): array {
 
     dbQuery(
         'INSERT INTO users (name, email, password_hash, is_admin, is_active, failed_attempts, locked_until) ' .
-        'VALUES (:name, :email, :password_hash, 0, 1, 0, NULL)',
+            'VALUES (:name, :email, :password_hash, 0, 1, 0, NULL)',
         [
             ':name' => $cleanName,
             ':email' => $cleanEmail,
@@ -414,7 +429,8 @@ function registerStudent(string $name, string $email, string $password): array {
 /**
  * Destroy active user session and purge auth cookies.
  */
-function logoutUser(): void {
+function logoutUser(): void
+{
     initSession();
 
     $_SESSION = [];

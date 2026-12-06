@@ -1,52 +1,47 @@
 USE hiroba;
 
--- 1. AUTHENTICATION AND SECURITY QUERIES (src/auth.php, public/login.php, public/register.php)
-
--- Query 1.1: Verify if email already exists during registration
+-- CHECK EXISTING EMAIL
 SELECT id 
 FROM users 
 WHERE email = :email 
 LIMIT 1;
 
--- Query 1.2: Register a new student user account
+-- INSERT NEW STUDENT USER
 INSERT INTO users (name, email, password_hash, is_admin, is_active, failed_attempts, locked_until)
 VALUES (:name, :email, :password_hash, 0, 1, 0, NULL);
 
--- Query 1.3: Fetch user credentials and security state for authentication
+-- GET USER FOR LOGIN
 SELECT id, name, email, password_hash, is_admin, is_active, failed_attempts, locked_until
 FROM users 
 WHERE email = :email 
 LIMIT 1;
 
--- Query 1.4: Check whether an account is currently locked out by brute-force protection
+-- CHECK ACCOUNT LOCKOUT STATUS
 SELECT id, locked_until, TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS seconds_remaining
 FROM users
 WHERE id = :user_id 
   AND locked_until > NOW();
 
--- Query 1.5: Increment failed login attempt counter and trigger 15-minute lockout at 5 attempts
+-- INCREMENT FAILED LOGIN ATTEMPTS
 UPDATE users 
 SET failed_attempts = failed_attempts + 1,
     locked_until = IF(failed_attempts + 1 >= 5, DATE_ADD(NOW(), INTERVAL 15 MINUTE), NULL)
 WHERE id = :user_id;
 
--- Query 1.6: Reset failed attempt counters upon successful login
+-- RESET FAILED LOGIN ATTEMPTS
 UPDATE users 
 SET failed_attempts = 0,
     locked_until = NULL
 WHERE id = :user_id;
 
--- Query 1.7: Record an authentication event into the security audit ledger
+-- INSERT LOGIN LOG
 INSERT INTO login_logs (user_id, email_attempted, ip_address, user_agent, status, failure_reason)
 VALUES (:user_id, :email_attempted, :ip_address, :user_agent, :status, :failure_reason);
 
--- Query 1.8: Execute atomic authentication tracking via Stored Procedure
-CALL sp_record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason);
+-- CALL RECORD LOGIN ATTEMPT PROCEDURE
+CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason);
 
-
--- 2. PUBLIC PLAZA AND SEARCH QUERIES (public/index.php)
-
--- Query 2.1: Fetch all skill categories with active listing counts for Plaza filter pills
+-- GET ACTIVE CATEGORIES WITH SERVICE COUNT
 SELECT 
   c.id,
   c.name,
@@ -58,7 +53,7 @@ WHERE c.status = 'active'
 GROUP BY c.id, c.name, c.slug
 ORDER BY c.name ASC;
 
--- Query 2.2: Fetch active services for Plaza browsing using pre-compiled View (Optimized)
+-- GET PLAZA SERVICES FROM VIEW
 SELECT 
   service_id,
   title,
@@ -75,13 +70,13 @@ SELECT
   student_id,
   primary_image_path,
   created_at
-FROM vw_plaza_services
-WHERE (:category_id = 0 OR category_id = :category_id)
-  AND (:search_keyword = '' OR title LIKE CONCAT('%', :search_keyword, '%'))
+FROM plaza_services
+WHERE (:category_id_filter = 0 OR category_id = :category_id)
+  AND (:search_keyword_filter = '' OR title LIKE CONCAT('%', :search_keyword, '%'))
 ORDER BY created_at DESC
 LIMIT :limit OFFSET :offset;
 
--- Query 2.3: Underlying 5-table JOIN query executed by vw_plaza_services (For Panel Defense)
+-- GET PLAZA SERVICES WITH JOINS
 SELECT 
   s.id AS service_id,
   s.title,
@@ -105,24 +100,21 @@ JOIN seller_profiles sp ON u.id = sp.user_id
 LEFT JOIN service_images img ON s.id = img.service_id AND img.is_primary = 1
 WHERE s.status = 'active' 
   AND sp.status = 'approved'
-  AND (:category_id = 0 OR s.category_id = :category_id)
-  AND (:keyword = '' OR s.title LIKE CONCAT('%', :keyword, '%'))
+  AND (:category_id_filter = 0 OR s.category_id = :category_id)
+  AND (:keyword_filter = '' OR s.title LIKE CONCAT('%', :keyword, '%'))
 ORDER BY s.created_at DESC
 LIMIT :limit OFFSET :offset;
 
--- Query 2.4: Count total matching services for Plaza pagination calculation
+-- COUNT TOTAL MATCHING SERVICES
 SELECT COUNT(*) AS total_services
 FROM services s
 JOIN seller_profiles sp ON s.seller_id = sp.user_id
 WHERE s.status = 'active'
   AND sp.status = 'approved'
-  AND (:category_id = 0 OR s.category_id = :category_id)
-  AND (:keyword = '' OR s.title LIKE CONCAT('%', :keyword, '%'));
+  AND (:category_id_filter = 0 OR s.category_id = :category_id)
+  AND (:keyword_filter = '' OR s.title LIKE CONCAT('%', :keyword, '%'));
 
-
--- 3. INDIVIDUAL SERVICE DETAILS AND SELLER PROFILE (public/service.php)
-
--- Query 3.1: Fetch single service full scope, category info, and vetted seller bio
+-- GET SERVICE DETAILS
 SELECT 
   s.id AS service_id,
   s.seller_id,
@@ -152,19 +144,19 @@ WHERE s.id = :service_id
   AND s.status = 'active'
 LIMIT 1;
 
--- Query 3.2: Fetch all showcase gallery images for a service listing
+-- GET SERVICE IMAGES
 SELECT id, image_path, is_primary, created_at
 FROM service_images
 WHERE service_id = :service_id
 ORDER BY is_primary DESC, id ASC;
 
--- Query 3.3: Calculate seller total completed order count and credibility metrics
+-- COUNT SELLER COMPLETED ORDERS
 SELECT COUNT(*) AS total_completed_orders
 FROM orders
 WHERE seller_id = :seller_id 
   AND status = 'completed';
 
--- Query 3.4: Fetch other active services published by the same student seller
+-- GET OTHER SELLER SERVICES
 SELECT 
   s.id,
   s.title,
@@ -180,25 +172,22 @@ WHERE s.seller_id = :seller_id
 ORDER BY s.created_at DESC
 LIMIT 4;
 
-
--- 4. SERVICE CREATION AND MANAGEMENT (public/service-new.php, public/service-edit.php, public/service-hide.php)
-
--- Query 4.1: Verify user possesses an approved seller profile before opening service creation
+-- CHECK APPROVED SELLER PROFILE
 SELECT id, status, student_id
 FROM seller_profiles
 WHERE user_id = :user_id 
   AND status = 'approved'
 LIMIT 1;
 
--- Query 4.2: Insert a newly authored service listing
+-- INSERT NEW SERVICE
 INSERT INTO services (seller_id, category_id, title, slug, description, price, delivery_days, requirements, status)
 VALUES (:seller_id, :category_id, :title, :slug, :description, :price, :delivery_days, :requirements, 'active');
 
--- Query 4.3: Insert uploaded sample images for a service showcase gallery
+-- INSERT SERVICE IMAGE
 INSERT INTO service_images (service_id, image_path, is_primary)
 VALUES (:service_id, :image_path, :is_primary);
 
--- Query 4.4: Update existing service details (Scope, Price, Turnaround, Requirements)
+-- UPDATE SERVICE DETAILS
 UPDATE services
 SET category_id = :category_id,
     title = :title,
@@ -210,51 +199,48 @@ SET category_id = :category_id,
 WHERE id = :service_id 
   AND seller_id = :seller_id;
 
--- Query 4.5: Toggle service visibility state (Soft-delete / Hide / Unhide)
+-- TOGGLE SERVICE VISIBILITY
 UPDATE services 
 SET status = IF(status = 'active', 'hidden', 'active'),
     updated_at = NOW()
 WHERE id = :service_id 
   AND seller_id = :seller_id;
 
-
--- 5. ORDER INITIATION AND STATE MACHINE TRACKING (public/order.php)
-
--- Query 5.1: Execute atomic order checkout using Stored Procedure (Recommended)
-CALL sp_place_order(:service_id, :buyer_id, :initial_brief, @new_order_id, @order_number);
+-- CALL PLACE ORDER PROCEDURE
+CALL place_order(:service_id, :buyer_id, :initial_brief, @new_order_id, @order_number);
 SELECT @new_order_id AS order_id, @order_number AS order_number;
 
--- Query 5.2: Direct SQL order checkout inside manual PDO transaction
+-- PLACE ORDER TRANSACTION
 START TRANSACTION;
 
 SELECT seller_id, title, price, delivery_days
 FROM services
 WHERE id = :service_id AND status = 'active'
-FOR UPDATE;
+LIMIT 1;
 
 INSERT INTO orders (
   order_number, service_id, buyer_id, seller_id, last_changed_by,
   title_at_order, price_at_order, delivery_days_at_order,
   status, revision_count, created_at
 ) VALUES (
-  :order_number, :service_id, :buyer_id, :seller_id, :buyer_id,
+  :order_number, :service_id, :buyer_id, :seller_id, :changed_by,
   :title_at_order, :price_at_order, :delivery_days_at_order,
   'pending', 0, NOW()
 );
 
 INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at)
-VALUES (LAST_INSERT_ID(), :buyer_id, 'initial_brief', :initial_brief, NOW());
+VALUES (LAST_INSERT_ID(), :sender_id, 'initial_brief', :initial_brief, NOW());
 
 COMMIT;
 
--- Query 5.3: Fetch order console details via View (Optimized)
+-- GET ORDER DETAILS FROM VIEW
 SELECT * 
-FROM vw_order_details 
+FROM order_details 
 WHERE order_id = :order_id 
-  AND (buyer_id = :user_id OR seller_id = :user_id)
+  AND (buyer_id = :buyer_user_id OR seller_id = :seller_user_id)
 LIMIT 1;
 
--- Query 5.4: Fetch entire project brief and formal revision message thread
+-- GET ORDER MESSAGES
 SELECT 
   m.id,
   m.order_id,
@@ -268,7 +254,7 @@ JOIN users u ON m.sender_id = u.id
 WHERE m.order_id = :order_id
 ORDER BY m.created_at ASC;
 
--- Query 5.5: Fetch versioned deliverable links submitted by seller
+-- GET ORDER DELIVERABLES
 SELECT 
   d.id,
   d.order_id,
@@ -283,7 +269,7 @@ JOIN users u ON d.seller_id = u.id
 WHERE d.order_id = :order_id
 ORDER BY d.version DESC;
 
--- Query 5.6: Fetch immutable state machine transition audit trail
+-- GET ORDER STATUS HISTORY
 SELECT 
   h.id,
   h.order_id,
@@ -298,64 +284,60 @@ JOIN users u ON h.changed_by = u.id
 WHERE h.order_id = :order_id
 ORDER BY h.created_at ASC;
 
--- Query 5.7: Transition 1 - Seller approves pending order
+-- APPROVE PENDING ORDER
 UPDATE orders 
 SET status = 'in_progress',
-    last_changed_by = :seller_id,
+    last_changed_by = :changed_by,
     updated_at = NOW()
 WHERE id = :order_id 
   AND seller_id = :seller_id 
   AND status = 'pending';
 
--- Query 5.8: Transition 2 - Seller rejects pending order with mandatory reason
+-- REJECT PENDING ORDER
 UPDATE orders 
 SET status = 'cancelled',
-    last_changed_by = :seller_id,
+    last_changed_by = :changed_by,
     cancelled_reason = :reason,
     updated_at = NOW()
 WHERE id = :order_id 
   AND seller_id = :seller_id 
   AND status = 'pending';
 
--- Query 5.9: Transition 3/5 - Buyer cancels order with mandatory reason
+-- CANCEL ORDER BY BUYER
 UPDATE orders 
 SET status = 'cancelled',
-    last_changed_by = :buyer_id,
+    last_changed_by = :changed_by,
     cancelled_reason = :reason,
     updated_at = NOW()
 WHERE id = :order_id 
   AND buyer_id = :buyer_id 
   AND status IN ('pending', 'in_progress');
 
--- Query 5.10: Transition 4 - Seller submits deliverable cloud link via Stored Procedure
-CALL sp_submit_order_deliverable(:order_id, :seller_id, :deliverable_url, :notes);
+-- CALL SUBMIT ORDER DELIVERABLE PROCEDURE
+CALL submit_order_deliverable(:order_id, :seller_id, :deliverable_url, :notes);
 
--- Query 5.11: Transition 6 - Buyer accepts submitted work as completed
+-- COMPLETE ORDER BY BUYER
 UPDATE orders 
 SET status = 'completed',
-    last_changed_by = :buyer_id,
+    last_changed_by = :changed_by,
     updated_at = NOW()
 WHERE id = :order_id 
   AND buyer_id = :buyer_id 
   AND status = 'submitted';
 
--- Query 5.12: Transition 7 - Buyer requests revisions with written directive
--- (Note: Inserting revision_note fires database trigger trg_auto_increment_revision_count)
+-- REQUEST ORDER REVISION
 INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at)
 VALUES (:order_id, :buyer_id, 'revision_note', :revision_directive, NOW());
 
 UPDATE orders 
 SET status = 'in_progress',
-    last_changed_by = :buyer_id,
+    last_changed_by = :changed_by,
     updated_at = NOW()
 WHERE id = :order_id 
   AND buyer_id = :buyer_id 
   AND status = 'submitted';
 
-
--- 6. USER WORKSPACE AND DASHBOARD QUERIES (public/dashboard.php)
-
--- Query 6.1: Fetch active and past orders placed as Buyer
+-- GET BUYER ORDERS
 SELECT 
   o.id AS order_id,
   o.order_number,
@@ -371,7 +353,7 @@ JOIN users seller ON o.seller_id = seller.id
 WHERE o.buyer_id = :buyer_id
 ORDER BY o.created_at DESC;
 
--- Query 6.2: Fetch incoming orders received as Seller
+-- GET SELLER ORDERS
 SELECT 
   o.id AS order_id,
   o.order_number,
@@ -387,7 +369,7 @@ JOIN users buyer ON o.buyer_id = buyer.id
 WHERE o.seller_id = :seller_id
 ORDER BY o.created_at DESC;
 
--- Query 6.3: Calculate aggregated seller dashboard performance metrics
+-- GET SELLER DASHBOARD METRICS
 SELECT 
   COUNT(CASE WHEN status = 'pending' THEN 1 END) AS pending_orders_count,
   COUNT(CASE WHEN status = 'in_progress' THEN 1 END) AS active_orders_count,
@@ -397,7 +379,7 @@ SELECT
 FROM orders
 WHERE seller_id = :seller_id;
 
--- Query 6.4: Fetch listings created by the authenticated seller with thumbnails
+-- GET SELLER SERVICES
 SELECT 
   s.id,
   s.title,
@@ -414,10 +396,7 @@ LEFT JOIN service_images img ON s.id = img.service_id AND img.is_primary = 1
 WHERE s.seller_id = :seller_id
 ORDER BY s.created_at DESC;
 
-
--- 7. ACCOUNT SETTINGS AND SELLER ONBOARDING (public/settings.php)
-
--- Query 7.1: Fetch current user profile and seller accreditation status
+-- GET USER AND SELLER PROFILE
 SELECT 
   u.id AS user_id,
   u.name,
@@ -438,19 +417,19 @@ LEFT JOIN seller_profiles sp ON u.id = sp.user_id
 WHERE u.id = :user_id
 LIMIT 1;
 
--- Query 7.2: Update personal account display name
+-- UPDATE USER NAME
 UPDATE users 
 SET name = :name,
     updated_at = NOW()
 WHERE id = :user_id;
 
--- Query 7.3: Update user password hash
+-- UPDATE USER PASSWORD
 UPDATE users 
 SET password_hash = :new_password_hash,
     updated_at = NOW()
 WHERE id = :user_id;
 
--- Query 7.4: Submit or re-apply for "Become a Seller" accreditation
+-- INSERT OR UPDATE SELLER PROFILE
 INSERT INTO seller_profiles (
   user_id, student_id, id_card_path, bio, photo_path, portfolio_url, contact_handle, status
 ) VALUES (
@@ -467,15 +446,12 @@ ON DUPLICATE KEY UPDATE
   admin_feedback = NULL,
   updated_at = NOW();
 
-
--- 8. ADMINISTRATIVE DESK AND MODERATION (public/admin.php, public/report.php)
-
--- Query 8.1: Fetch queue of pending seller verification applications using View
+-- GET PENDING SELLERS FROM VIEW
 SELECT * 
-FROM vw_admin_pending_sellers 
+FROM admin_pending_sellers 
 ORDER BY applied_at ASC;
 
--- Query 8.2: Approve student seller application and grant accreditation
+-- APPROVE SELLER APPLICATION
 START TRANSACTION;
 
 UPDATE seller_profiles
@@ -490,7 +466,7 @@ VALUES (:admin_id, 'seller_approved', 'seller_profiles', :profile_id, :approval_
 
 COMMIT;
 
--- Query 8.3: Reject student seller application with corrective feedback
+-- REJECT SELLER APPLICATION
 START TRANSACTION;
 
 UPDATE seller_profiles
@@ -504,7 +480,7 @@ VALUES (:admin_id, 'seller_rejected', 'seller_profiles', :profile_id, :rejection
 
 COMMIT;
 
--- Query 8.4: Suspend verified seller privileges due to violation of campus honor code
+-- SUSPEND SELLER ACCOUNT
 START TRANSACTION;
 
 UPDATE seller_profiles
@@ -524,13 +500,13 @@ VALUES (:admin_id, 'seller_suspended', 'seller_profiles', :profile_id, :suspensi
 
 COMMIT;
 
--- Query 8.5: Fetch accounts currently locked out by brute-force protection
+-- GET LOCKED USER ACCOUNTS
 SELECT id, name, email, failed_attempts, locked_until
 FROM users
 WHERE locked_until > NOW()
 ORDER BY locked_until DESC;
 
--- Query 8.6: Unlock a locked student account and record audit log
+-- UNLOCK USER ACCOUNT
 START TRANSACTION;
 
 UPDATE users 
@@ -544,11 +520,11 @@ VALUES (:admin_id, 'user_unlocked', 'users', :user_id, 'Admin unlocked account f
 
 COMMIT;
 
--- Query 8.7: Submit a community report against a suspicious service (public/report.php)
+-- INSERT SERVICE REPORT
 INSERT INTO reports (reporter_id, service_id, reason, details, status)
 VALUES (:reporter_id, :service_id, :reason, :details, 'pending');
 
--- Query 8.8: Fetch pending community reports for administrative moderation
+-- GET PENDING REPORTS
 SELECT 
   r.id AS report_id,
   r.reason,
@@ -568,7 +544,7 @@ JOIN users seller ON s.seller_id = seller.id
 WHERE r.status = 'pending'
 ORDER BY r.created_at ASC;
 
--- Query 8.9: Adjudicate community report and optionally hide prohibited listing
+-- RESOLVE SERVICE REPORT
 START TRANSACTION;
 
 UPDATE reports 
@@ -589,7 +565,7 @@ VALUES (:admin_id, 'report_adjudicated', 'reports', :report_id, :admin_notes, :i
 
 COMMIT;
 
--- Query 8.10: Platform-wide overview statistics for administrator desk dashboard
+-- GET ADMIN DASHBOARD METRICS
 SELECT 
   (SELECT COUNT(*) FROM users WHERE is_admin = 0) AS total_students_count,
   (SELECT COUNT(*) FROM seller_profiles WHERE status = 'approved') AS verified_sellers_count,
@@ -599,7 +575,7 @@ SELECT
   (SELECT COALESCE(SUM(price_at_order), 0.00) FROM orders WHERE status = 'completed') AS gross_marketplace_volume_php,
   (SELECT COUNT(*) FROM reports WHERE status = 'pending') AS pending_reports_count;
 
--- Query 8.11: Fetch recent system-wide administrative audit trail
+-- GET RECENT AUDIT LOGS
 SELECT 
   a.id,
   a.action,

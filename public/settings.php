@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/config.php';
@@ -128,44 +129,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($sellerErrors)) {
-      if (!$sellerProfile) {
-        // Insert new pending seller application
-        $ins = $pdo->prepare('
-          INSERT INTO seller_profiles (user_id, student_id, bio, photo_path, id_card_path, status, created_at, updated_at)
-          VALUES (:user_id, :student_id, :bio, :photo_path, :id_doc, \'pending\', NOW(), NOW())
-        ');
-        $ins->execute([
-          ':user_id' => $userId,
-          ':student_id' => $studentId,
-          ':bio' => $bio,
-          ':photo_path' => $photoPath ?? 'assets/images/default-avatar.png',
-          ':id_doc' => $idPhotoPath
-        ]);
+      try {
+        if (!$sellerProfile) {
+          // Insert new pending seller application
+          $ins = $pdo->prepare('
+            INSERT INTO seller_profiles (user_id, student_id, bio, photo_path, id_card_path, status, created_at, updated_at)
+            VALUES (:user_id, :student_id, :bio, :photo_path, :id_doc, \'pending\', NOW(), NOW())
+          ');
+          $ins->execute([
+            ':user_id' => $userId,
+            ':student_id' => $studentId,
+            ':bio' => $bio,
+            ':photo_path' => $photoPath ?? 'assets/images/default-avatar.png',
+            ':id_doc' => $idPhotoPath
+          ]);
 
-        setFlash('success', 'Your seller accreditation application has been submitted for Hiroba Administrator review.');
-      } else {
-        // Update existing seller profile
-        $upd = $pdo->prepare('
-          UPDATE seller_profiles 
-          SET student_id = :student_id,
-              bio = :bio,
-              photo_path = :photo_path,
-              id_card_path = :id_doc,
-              updated_at = NOW()
-          WHERE user_id = :user_id
-        ');
-        $upd->execute([
-          ':student_id' => $studentId,
-          ':bio' => $bio,
-          ':photo_path' => $photoPath,
-          ':id_doc' => $idPhotoPath,
-          ':user_id' => $userId
-        ]);
+          setFlash('success', 'Your seller accreditation application has been submitted for Hiroba Administrator review.');
+        } else {
+          // Reset status to pending if re-applying after rejection
+          $isReapplying = ($sellerProfile['status'] === 'rejected');
+          $nextStatus = $isReapplying ? 'pending' : (string)$sellerProfile['status'];
+          $nextFeedback = $isReapplying ? null : ($sellerProfile['admin_feedback'] ?? null);
 
-        setFlash('success', 'Your seller profile information has been saved.');
+          $upd = $pdo->prepare('
+            UPDATE seller_profiles 
+            SET student_id = :student_id,
+                bio = :bio,
+                photo_path = :photo_path,
+                id_card_path = :id_doc,
+                status = :status,
+                admin_feedback = :admin_feedback,
+                updated_at = NOW()
+            WHERE user_id = :user_id
+          ');
+          $upd->execute([
+            ':student_id' => $studentId,
+            ':bio' => $bio,
+            ':photo_path' => $photoPath,
+            ':id_doc' => $idPhotoPath,
+            ':status' => $nextStatus,
+            ':admin_feedback' => $nextFeedback,
+            ':user_id' => $userId
+          ]);
+
+          setFlash('success', $isReapplying
+            ? 'Your seller application has been resubmitted for review.'
+            : 'Your seller profile information has been saved.');
+        }
+
+        redirect('settings.php');
+      } catch (PDOException $e) {
+        $sellerErrors['student_id'] = 'This Student ID number is already registered to another account.';
       }
-
-      redirect('settings.php');
     }
   }
 }
@@ -232,101 +247,99 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
 
       <!-- Section 2: Seller Accreditation Application -->
       <?php if (!isAdmin()): ?>
-      <div class="card p-4 shadow-sm" id="seller-application" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-          <div>
-            <h2 class="h3 mb-1">Seller Accreditation Desk</h2>
-            <small class="text-muted">Sell services, take project commissions, and showcase your portfolio.</small>
-          </div>
-          <?php if ($sellerProfile): ?>
-            <?php
+        <div class="card p-4 shadow-sm" id="seller-application" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+              <h2 class="h3 mb-1">Seller Accreditation Desk</h2>
+              <small class="text-muted">Sell services, take project commissions, and showcase your portfolio.</small>
+            </div>
+            <?php if ($sellerProfile): ?>
+              <?php
               $statusPillClass = [
                 'approved' => 'pill--completed',
                 'pending' => 'pill--pending',
                 'rejected' => 'pill--cancelled',
                 'suspended' => 'pill--cancelled'
               ][$sellerProfile['status']] ?? 'pill--pending';
-            ?>
-            <span class="pill <?= $statusPillClass ?>">
-              Status: <?= e(ucfirst((string)$sellerProfile['status'])) ?>
-            </span>
+              ?>
+              <span class="pill <?= $statusPillClass ?>">
+                Status: <?= e(ucfirst((string)$sellerProfile['status'])) ?>
+              </span>
+            <?php endif; ?>
+          </div>
+
+          <?php if ($sellerProfile && $sellerProfile['status'] === 'pending'): ?>
+            <div class="alert alert-warning d-flex align-items-center gap-2 mb-4" style="background-color: var(--warn-soft); border-color: transparent; color: var(--warn);">
+              <?= renderIcon('clock', 'icon flex-shrink-0') ?>
+              <div>
+                <strong>Application Under Review.</strong> Hiroba Administrators are reviewing your accreditation credentials. You will be notified once vetted.
+              </div>
+            </div>
+          <?php elseif ($sellerProfile && $sellerProfile['status'] === 'suspended'): ?>
+            <div class="alert alert-danger d-flex align-items-center gap-2 mb-4" style="background-color: var(--danger-soft); border-color: transparent; color: var(--danger);">
+              <?= renderIcon('alert', 'icon flex-shrink-0') ?>
+              <div>
+                <strong>Account Suspended.</strong> Your seller privileges are temporarily suspended. Please contact the Hiroba Administration.
+              </div>
+            </div>
           <?php endif; ?>
-        </div>
 
-        <?php if ($sellerProfile && $sellerProfile['status'] === 'pending'): ?>
-          <div class="alert alert-warning d-flex align-items-center gap-2 mb-4" style="background-color: var(--warn-soft); border-color: transparent; color: var(--warn);">
-            <?= renderIcon('clock', 'icon flex-shrink-0') ?>
-            <div>
-              <strong>Application Under Review.</strong> Hiroba Administrators are reviewing your accreditation credentials. You will be notified once vetted.
-            </div>
-          </div>
-        <?php elseif ($sellerProfile && $sellerProfile['status'] === 'suspended'): ?>
-          <div class="alert alert-danger d-flex align-items-center gap-2 mb-4" style="background-color: var(--danger-soft); border-color: transparent; color: var(--danger);">
-            <?= renderIcon('alert', 'icon flex-shrink-0') ?>
-            <div>
-              <strong>Account Suspended.</strong> Your seller privileges are temporarily suspended. Please contact the Hiroba Administration.
-            </div>
-          </div>
-        <?php endif; ?>
+          <form action="<?= e(url('settings.php')) ?>" method="POST" enctype="multipart/form-data" novalidate>
+            <?= csrfField() ?>
+            <input type="hidden" name="form_type" value="apply_seller">
 
-        <form action="<?= e(url('settings.php')) ?>" method="POST" enctype="multipart/form-data" novalidate>
-          <?= csrfField() ?>
-          <input type="hidden" name="form_type" value="apply_seller">
-
-          <div class="mb-3">
-            <label for="seller-student-id" class="form-label">University Student ID Number</label>
-            <input 
-              type="text" 
-              name="student_id" 
-              id="seller-student-id" 
-              class="form-control font-monospace <?= !empty($sellerErrors['student_id']) ? 'is-invalid' : '' ?>" 
-              placeholder="e.g., 2023-01452" 
-              value="<?= e($sellerProfile['student_id'] ?? '') ?>" 
-              required
-            >
-            <?php if (!empty($sellerErrors['student_id'])): ?>
-              <div class="invalid-feedback"><?= e($sellerErrors['student_id']) ?></div>
-            <?php endif; ?>
-          </div>
-
-          <div class="mb-3">
-            <label for="seller-bio" class="form-label">Seller Bio & Skill Summary</label>
-            <textarea 
-              name="bio" 
-              id="seller-bio" 
-              rows="4" 
-              class="form-control <?= !empty($sellerErrors['bio']) ? 'is-invalid' : '' ?>" 
-              placeholder="Introduce your skills, academic background, design tools, or writing capabilities..." 
-              required
-            ><?= e($sellerProfile['bio'] ?? '') ?></textarea>
-            <?php if (!empty($sellerErrors['bio'])): ?>
-              <div class="invalid-feedback"><?= e($sellerErrors['bio']) ?></div>
-            <?php endif; ?>
-          </div>
-
-          <div class="row g-3 mb-4">
-            <div class="col-md-6">
-              <label for="seller-photo" class="form-label">Profile Avatar (Max 2MB)</label>
-              <input type="file" name="photo" id="seller-photo" class="form-control" accept="image/jpeg,image/png,image/webp">
-              <small class="text-muted">Display avatar shown on your public service cards.</small>
-            </div>
-            <div class="col-md-6">
-              <label for="seller-id-photo" class="form-label">Student ID Document (Scanned/Photo, Max 2MB)</label>
-              <input type="file" name="id_photo" id="seller-id-photo" class="form-control <?= !empty($sellerErrors['id_photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp">
-              <small class="text-muted">All uploaded ID photos have EXIF GPS and camera metadata stripped automatically.</small>
-              <?php if (!empty($sellerErrors['id_photo'])): ?>
-                <div class="invalid-feedback d-block"><?= e($sellerErrors['id_photo']) ?></div>
+            <div class="mb-3">
+              <label for="seller-student-id" class="form-label">University Student ID Number</label>
+              <input
+                type="text"
+                name="student_id"
+                id="seller-student-id"
+                class="form-control font-monospace <?= !empty($sellerErrors['student_id']) ? 'is-invalid' : '' ?>"
+                placeholder="e.g., 2023-01452"
+                value="<?= e($sellerProfile['student_id'] ?? '') ?>"
+                required>
+              <?php if (!empty($sellerErrors['student_id'])): ?>
+                <div class="invalid-feedback"><?= e($sellerErrors['student_id']) ?></div>
               <?php endif; ?>
             </div>
-          </div>
 
-          <div class="text-end">
-            <button type="submit" class="btn-tactile btn-accent">
-              <?= $sellerProfile ? 'Update Seller Application' : 'Submit Seller Application' ?>
-            </button>
-          </div>
-        </form>
-      </div>
+            <div class="mb-3">
+              <label for="seller-bio" class="form-label">Seller Bio & Skill Summary</label>
+              <textarea
+                name="bio"
+                id="seller-bio"
+                rows="4"
+                class="form-control <?= !empty($sellerErrors['bio']) ? 'is-invalid' : '' ?>"
+                placeholder="Introduce your skills, academic background, design tools, or writing capabilities..."
+                required><?= e($sellerProfile['bio'] ?? '') ?></textarea>
+              <?php if (!empty($sellerErrors['bio'])): ?>
+                <div class="invalid-feedback"><?= e($sellerErrors['bio']) ?></div>
+              <?php endif; ?>
+            </div>
+
+            <div class="row g-3 mb-4">
+              <div class="col-md-6">
+                <label for="seller-photo" class="form-label">Profile Avatar (Max 2MB)</label>
+                <input type="file" name="photo" id="seller-photo" class="form-control" accept="image/jpeg,image/png,image/webp">
+                <small class="text-muted">Display avatar shown on your public service cards.</small>
+              </div>
+              <div class="col-md-6">
+                <label for="seller-id-photo" class="form-label">Student ID Document (Scanned/Photo, Max 2MB)</label>
+                <input type="file" name="id_photo" id="seller-id-photo" class="form-control <?= !empty($sellerErrors['id_photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp">
+                <small class="text-muted">All uploaded ID photos have EXIF GPS and camera metadata stripped automatically.</small>
+                <?php if (!empty($sellerErrors['id_photo'])): ?>
+                  <div class="invalid-feedback d-block"><?= e($sellerErrors['id_photo']) ?></div>
+                <?php endif; ?>
+              </div>
+            </div>
+
+            <div class="text-end">
+              <button type="submit" class="btn-tactile btn-accent">
+                <?= $sellerProfile ? 'Update Seller Application' : 'Submit Seller Application' ?>
+              </button>
+            </div>
+          </form>
+        </div>
       <?php endif; ?>
     </div>
   </div>

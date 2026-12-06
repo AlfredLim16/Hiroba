@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/config.php';
@@ -82,6 +83,11 @@ $briefInput = '';
 $currentUser = currentUser();
 $isOwner = ($currentUser !== null && (int)$currentUser['id'] === (int)$service['seller_id']);
 
+if (!$service || ($service['service_status'] !== 'active' && !$isOwner && !isAdmin())) {
+  setFlash('danger', 'The requested service was not found or is currently unavailable.');
+  redirect('index.php');
+}
+
 // 4. Handle Order Submission (Checkout)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!isLoggedIn()) {
@@ -108,8 +114,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
       try {
         // Execute Stored Procedure sp_place_order
+        // Execute Stored Procedure place_order
         $orderStmt = $pdo->prepare('
-          CALL sp_place_order(:service_id, :buyer_id, :brief, @new_order_id, @new_order_number)
+          CALL place_order(:service_id, :buyer_id, :brief, @new_order_id, @new_order_number)
         ');
         $orderStmt->bindValue(':service_id', $serviceId, PDO::PARAM_INT);
         $orderStmt->bindValue(':buyer_id', (int)$currentUser['id'], PDO::PARAM_INT);
@@ -165,11 +172,10 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
       <div class="service-gallery mb-5">
         <div class="thumb-wrapper rounded border" style="aspect-ratio: 4 / 3; max-height: 480px; overflow: hidden; background-color: var(--surface);">
           <?php if (!empty($images[0]['image_path']) && file_exists(__DIR__ . '/' . $images[0]['image_path'])): ?>
-            <img 
-              src="<?= e(url($images[0]['image_path'])) ?>" 
-              alt="<?= e($service['title']) ?>" 
-              class="w-100 h-100 object-fit-cover"
-            >
+            <img
+              src="<?= e(url($images[0]['image_path'])) ?>"
+              alt="<?= e($service['title']) ?>"
+              class="w-100 h-100 object-fit-cover">
           <?php else: ?>
             <div class="w-100 h-100 d-flex flex-column align-items-center justify-content-center text-muted">
               <?= renderIcon('badge', 'icon--xl') ?>
@@ -275,14 +281,13 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
 
                 <div class="mb-3">
                   <label for="order-brief" class="form-label">Project Instructions & Brief</label>
-                  <textarea 
-                    name="brief" 
-                    id="order-brief" 
-                    rows="4" 
-                    class="form-control" 
+                  <textarea
+                    name="brief"
+                    id="order-brief"
+                    rows="4"
+                    class="form-control"
                     placeholder="Describe your requirements, deadlines, and project details for the student freelancer..."
-                    required
-                  ><?= e($briefInput) ?></textarea>
+                    required><?= e($briefInput) ?></textarea>
                 </div>
 
                 <button type="submit" class="btn-tactile btn-accent w-100 justify-content-center mb-2">
