@@ -2205,38 +2205,34 @@ body.site-body::before {
   mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 28%, rgba(0, 0, 0, 1) 65%);
 }
 
-//* --- Horizontal Scroll Buttons for Nav Pills --- */
+
 .nav-pill-wrapper {
-  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .nav-pill-row {
-  /* Idinagdag ang padding para may espasyo ang chevron sa gilid */
-  padding-left: 36px !important;
-  padding-right: 36px !important;
-
-  /* Inilipat ang mask dito para hindi mag-fade yung mismong chevron buttons */
-  mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+  flex-grow: 1;
+  padding: 4px 0 10px 0 !important;
+  mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
 }
 
 .nav-scroll-btn {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  /* Solid background para hindi makita ang text sa likod */
   background-color: var(--surface-raised);
   border: 1px solid var(--line-2);
   color: var(--ink);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 10;
   cursor: pointer;
   transition: background-color var(--motion-hover), color var(--motion-hover), border-color var(--motion-hover);
+  z-index: 2;
 }
 
 .nav-scroll-btn:hover {
@@ -2245,16 +2241,6 @@ body.site-body::before {
   border-color: var(--ink);
 }
 
-/* Ibinalik sa 0 (gilid ng container) */
-.nav-scroll-left {
-  left: 0;
-}
-
-.nav-scroll-right {
-  right: 0;
-}
-
-/* Itago sa mobile */
 @media (max-width: 767.98px) {
   .nav-scroll-btn {
     display: none !important;
