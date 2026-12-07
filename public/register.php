@@ -133,30 +133,57 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label for="reg-password" class="form-label">Password (Min. 8 chars)</label>
-              <input
-                type="password"
-                name="password"
-                id="reg-password"
-                class="form-control <?= (!empty($errors['password']) ? 'is-invalid' : '') ?>"
-                placeholder="Choose a strong password"
-                required
-                autocomplete="new-password">
+              <div class="position-relative mt-1">
+                <input
+                  type="password"
+                  name="password"
+                  id="reg-password"
+                  class="form-control <?= (!empty($errors['password']) ? 'is-invalid' : '') ?>"
+                  placeholder="Choose a strong password"
+                  required
+                  autocomplete="new-password"
+                  style="padding-right: 45px !important;">
+                <button type="button" class="btn position-absolute top-50 translate-middle-y text-muted border-0 shadow-none d-flex align-items-center justify-content-center toggle-password" data-target="reg-password" style="right: 10px; z-index: 5; padding: 0; width: 32px; height: 32px;" aria-label="Toggle password visibility">
+                  <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                  <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
               <?php if (!empty($errors['password'])): ?>
-                <div class="invalid-feedback"><?= e($errors['password']) ?></div>
+                <div class="invalid-feedback d-block"><?= e($errors['password']) ?></div>
               <?php endif; ?>
             </div>
+
             <div class="col-md-6">
               <label for="reg-password-confirm" class="form-label">Confirm Password</label>
-              <input
-                type="password"
-                name="password_confirm"
-                id="reg-password-confirm"
-                class="form-control <?= (!empty($errors['password_confirm']) ? 'is-invalid' : '') ?>"
-                placeholder="Repeat password"
-                required
-                autocomplete="new-password">
+              <div class="position-relative mt-1">
+                <input
+                  type="password"
+                  name="password_confirm"
+                  id="reg-password-confirm"
+                  class="form-control <?= (!empty($errors['password_confirm']) ? 'is-invalid' : '') ?>"
+                  placeholder="Repeat password"
+                  required
+                  autocomplete="new-password"
+                  style="padding-right: 45px !important;">
+                <button type="button" class="btn position-absolute top-50 translate-middle-y text-muted border-0 shadow-none d-flex align-items-center justify-content-center toggle-password" data-target="reg-password-confirm" style="right: 10px; z-index: 5; padding: 0; width: 32px; height: 32px;" aria-label="Toggle password visibility">
+                  <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                  <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
+              </div>
               <?php if (!empty($errors['password_confirm'])): ?>
-                <div class="invalid-feedback"><?= e($errors['password_confirm']) ?></div>
+                <div class="invalid-feedback d-block"><?= e($errors['password_confirm']) ?></div>
               <?php endif; ?>
             </div>
           </div>
@@ -194,6 +221,37 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
     </div>
   </div>
 </div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const toggleButtons = document.querySelectorAll('.toggle-password');
+
+    toggleButtons.forEach(button => {
+      button.addEventListener('click', function() {
+        // Kunin ang ID ng input field na naka-attach sa button
+        const targetId = this.getAttribute('data-target');
+        const input = document.getElementById(targetId);
+        if (!input) return;
+
+        // I-toggle ang type ng input
+        const isPassword = input.getAttribute('type') === 'password';
+        input.setAttribute('type', isPassword ? 'text' : 'password');
+
+        // I-toggle ang icons sa loob ng button na ito
+        const eyeOpen = this.querySelector('.eye-open');
+        const eyeClosed = this.querySelector('.eye-closed');
+
+        if (isPassword) {
+          eyeOpen.style.display = 'block';
+          eyeClosed.style.display = 'none';
+        } else {
+          eyeOpen.style.display = 'none';
+          eyeClosed.style.display = 'block';
+        }
+      });
+    });
+  });
+</script>
 
 <?php
 renderFooter();
