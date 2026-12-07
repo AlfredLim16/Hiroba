@@ -87,7 +87,9 @@
 }
 
 /* Reset and Global Elements */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -170,7 +172,9 @@ p.body-text {
 }
 
 /* Strict Typography Weights */
-h1, .h1, .display-h1 {
+h1,
+.h1,
+.display-h1 {
   font-family: var(--font-serif);
   font-weight: 500;
   color: var(--ink);
@@ -191,11 +195,13 @@ h1, .h1, .display-h1 {
   font-size: clamp(1.35rem, 1.05rem + 1.8vw, 2.25rem);
 }
 
-h1, .h1 {
+h1,
+.h1 {
   font-size: clamp(1.35rem, 1.05rem + 1.6vw, 2.35rem);
 }
 
-h2, .h2 {
+h2,
+.h2 {
   font-family: var(--font-serif);
   font-weight: 400;
   font-size: clamp(1.18rem, 1.00rem + 1.0vw, 1.65rem);
@@ -203,7 +209,8 @@ h2, .h2 {
   color: var(--ink);
 }
 
-h3, .h3 {
+h3,
+.h3 {
   font-family: var(--font-serif);
   font-weight: 400;
   font-size: clamp(1.02rem, 0.94rem + 0.5vw, 1.25rem);
@@ -211,13 +218,19 @@ h3, .h3 {
   color: var(--ink);
 }
 
-h4, .h4, h5, .h5, h6, .h6 {
+h4,
+.h4,
+h5,
+.h5,
+h6,
+.h6 {
   font-family: var(--font-sans);
   font-weight: 400;
   color: var(--ink);
 }
 
-p, .body-text {
+p,
+.body-text {
   font-family: var(--font-sans);
   font-weight: 300;
   font-size: 1.0rem;
@@ -367,7 +380,8 @@ textarea:focus,
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23ffffff'%3E%3Cpath d='M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z'/%3E%3C/svg%3E") !important;
 }
 
-label, .form-label {
+label,
+.form-label {
   font-family: var(--font-sans);
   font-weight: 400;
   font-size: 0.80rem;
@@ -494,7 +508,7 @@ label, .form-label {
   transition: transform var(--motion-hover), border-color var(--motion-hover), box-shadow var(--motion-hover);
 }
 
-.service-card > a {
+.service-card>a {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -686,6 +700,7 @@ label, .form-label {
 }
 
 @media (max-width: 991.98px) {
+
   .split-primary,
   .split-sidebar {
     flex: 0 0 100%;
@@ -698,6 +713,7 @@ label, .form-label {
   0% {
     background-position: -200% 0;
   }
+
   100% {
     background-position: 200% 0;
   }
@@ -806,7 +822,10 @@ label, .form-label {
 
 /* Reduced Motion Compliance */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -1527,7 +1546,7 @@ label, .form-label {
   color: #f3f4f6 !important;
 }
 
-[data-theme="dark"] .breadcrumb-item + .breadcrumb-item::before {
+[data-theme="dark"] .breadcrumb-item+.breadcrumb-item::before {
   color: var(--muted) !important;
 }
 
@@ -1997,7 +2016,8 @@ label, .form-label {
   }
 
   /* Headings Proportional Downscaling */
-  h1, .h1 {
+  h1,
+  .h1 {
     font-size: 1.30rem !important;
     line-height: 1.22 !important;
   }
@@ -2012,12 +2032,14 @@ label, .form-label {
     line-height: 1.20 !important;
   }
 
-  h2, .h2 {
+  h2,
+  .h2 {
     font-size: 1.15rem !important;
     line-height: 1.25 !important;
   }
 
-  h3, .h3 {
+  h3,
+  .h3 {
     font-size: 1.00rem !important;
     line-height: 1.30 !important;
   }
@@ -2028,7 +2050,8 @@ label, .form-label {
     margin-bottom: 3px !important;
   }
 
-  p, .body-text {
+  p,
+  .body-text {
     font-size: 0.88rem !important;
     line-height: 1.50 !important;
   }
@@ -2180,4 +2203,56 @@ body.site-body::before {
   filter: brightness(1.18) contrast(1.06);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 28%, rgba(0, 0, 0, 1) 65%);
   mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 28%, rgba(0, 0, 0, 1) 65%);
+}
+
+/* --- Horizontal Scroll Buttons for Nav Pills --- */
+.nav-pill-wrapper {
+  position: relative;
+  /* Nagdadagdag ng fade effect sa gilid para mukhang may nakatago pa */
+  mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
+}
+
+.nav-scroll-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background-color: var(--surface-raised);
+  border: 1px solid var(--line-2);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  cursor: pointer;
+  transition: background-color var(--motion-hover), color var(--motion-hover), border-color var(--motion-hover);
+}
+
+.nav-scroll-btn:hover {
+  background-color: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+.nav-scroll-left {
+  left: -10px;
+}
+
+.nav-scroll-right {
+  right: -10px;
+}
+
+/* Itago ang buttons sa mobile dahil natural nang nagswi-swipe ang mga daliri */
+@media (max-width: 767.98px) {
+  .nav-scroll-btn {
+    display: none !important;
+  }
+
+  .nav-pill-wrapper {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
 }

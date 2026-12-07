@@ -165,27 +165,43 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
     </form>
 
     <!-- Horizontal Category Filter Pills -->
-    <nav class="nav-pill-row" aria-label="Category Filter">
-      <a
-        href="<?= e(url('index.php' . ($searchKeyword !== '' ? '?q=' . urlencode($searchKeyword) : ''))) ?>"
-        class="nav-tab-pill <?= $categoryId === 0 ? 'active' : '' ?>">
-        All Categories
-      </a>
-      <?php foreach ($categories as $cat): ?>
-        <?php
-        $catUrlParams = ['category' => (int)$cat['id']];
-        if ($searchKeyword !== '') {
-          $catUrlParams['q'] = $searchKeyword;
-        }
-        $isActive = ($categoryId === (int)$cat['id']);
-        ?>
+    <div class="nav-pill-wrapper position-relative">
+      <!-- Left Chevron -->
+      <button type="button" class="nav-scroll-btn nav-scroll-left shadow-sm" id="scrollLeftBtn" aria-label="Scroll left" style="display: none;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 18l-6-6 6-6" />
+        </svg>
+      </button>
+
+      <nav class="nav-pill-row" id="categoryNav" aria-label="Category Filter">
         <a
-          href="<?= e(url('index.php?' . http_build_query($catUrlParams))) ?>"
-          class="nav-tab-pill <?= $isActive ? 'active' : '' ?>">
-          <?= e($cat['name']) ?> (<?= (int)$cat['active_services_count'] ?>)
+          href="<?= e(url('index.php' . ($searchKeyword !== '' ? '?q=' . urlencode($searchKeyword) : ''))) ?>"
+          class="nav-tab-pill <?= $categoryId === 0 ? 'active' : '' ?>">
+          All Categories
         </a>
-      <?php endforeach; ?>
-    </nav>
+        <?php foreach ($categories as $cat): ?>
+          <?php
+          $catUrlParams = ['category' => (int)$cat['id']];
+          if ($searchKeyword !== '') {
+            $catUrlParams['q'] = $searchKeyword;
+          }
+          $isActive = ($categoryId === (int)$cat['id']);
+          ?>
+          <a
+            href="<?= e(url('index.php?' . http_build_query($catUrlParams))) ?>"
+            class="nav-tab-pill <?= $isActive ? 'active' : '' ?>">
+            <?= e($cat['name']) ?> (<?= (int)$cat['active_services_count'] ?>)
+          </a>
+        <?php endforeach; ?>
+      </nav>
+
+      <!-- Right Chevron -->
+      <button type="button" class="nav-scroll-btn nav-scroll-right shadow-sm" id="scrollRightBtn" aria-label="Scroll right">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18l6-6-6-6" />
+        </svg>
+      </button>
+    </div>
   </section>
 
   <!-- Marketplace Services Grid -->
@@ -304,5 +320,58 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
   </main>
 </div>
 
-<?php
-renderFooter();
+// --- Chevron Scroll Logic for Categories ---
+function initCategoryChevrons() {
+const nav = document.getElementById('categoryNav');
+const leftBtn = document.getElementById('scrollLeftBtn');
+const rightBtn = document.getElementById('scrollRightBtn');
+
+if (!nav || !leftBtn || !rightBtn) return;
+
+// Function para i-update kung kelan lalabas ang buttons
+const updateButtons = () => {
+// Kung ang content ay mas maliit sa container, itago lahat
+if (nav.scrollWidth <= nav.clientWidth) {
+  leftBtn.style.display='none' ;
+  rightBtn.style.display='none' ;
+  return;
+  }
+
+  // I-check kung nasa dulo na ba (right)
+  const isAtEnd=nav.scrollLeft + nav.clientWidth>= nav.scrollWidth - 2;
+  // I-check kung nasa umpisa pa ba (left)
+  const isAtStart = nav.scrollLeft <= 0;
+
+    leftBtn.style.display=isAtStart ? 'none' : 'flex' ;
+    rightBtn.style.display=isAtEnd ? 'none' : 'flex' ;
+    };
+
+    // Scroll function kapag pinindot ang buttons
+    leftBtn.addEventListener('click', ()=> {
+    nav.scrollBy({ left: -250, behavior: 'smooth' });
+    });
+
+    rightBtn.addEventListener('click', () => {
+    nav.scrollBy({ left: 250, behavior: 'smooth' });
+    });
+
+    // I-update ang buttons kapag nag-scroll
+    nav.addEventListener('scroll', updateButtons);
+
+    // I-update ang buttons kapag nag-resize ang window
+    window.addEventListener('resize', updateButtons);
+
+    // Tawagin sa simula para malaman kung ipapakita agad
+    setTimeout(updateButtons, 100);
+    }
+
+    // Siguraduhing maload ito
+    document.addEventListener('DOMContentLoaded', () => {
+    // Kung nasa app.js ito, pwedeng pagsamahin sa ibang init functions
+    if (document.getElementById('categoryNav')) {
+    initCategoryChevrons();
+    }
+    });
+
+    <?php
+    renderFooter();
