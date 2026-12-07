@@ -1,0 +1,25 @@
+# Gumamit ng official PHP image na may Apache
+FROM php:8.2-apache
+
+# I-install ang PDO MySQL extension na kailangan ng Hiroba para maka-konekta sa Aiven
+RUN docker-php-ext-install pdo_mysql
+
+# I-enable ang mod_rewrite ng Apache para gumana ang .htaccess (kung meron man)
+RUN a2enmod rewrite
+
+# Kopyahin ang lahat ng files mula sa iyong repo papunta sa web root ng Apache
+COPY . /var/www/html/
+
+# Palitan ang document root ng Apache para sa public/ folder ng Hiroba
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
+RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+ENV APACHE_DOCUMENT_ROOT /var/www/html/public
+
+# I-set ang tamang permissions para sa uploads folder
+RUN chown -R www-data:www-data /var/www/html/public/uploads
+
+# Expose port 80 (Render ang bahala sa port mapping)
+EXPOSE 80
+
+# Simulan ang Apache
+CMD ["apache2-foreground"]
