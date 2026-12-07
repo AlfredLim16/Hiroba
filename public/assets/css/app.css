@@ -2205,10 +2205,17 @@ body.site-body::before {
   mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.45) 28%, rgba(0, 0, 0, 1) 65%);
 }
 
-/* --- Horizontal Scroll Buttons for Nav Pills --- */
+//* --- Horizontal Scroll Buttons for Nav Pills --- */
 .nav-pill-wrapper {
   position: relative;
-  /* Nagdadagdag ng fade effect sa gilid para mukhang may nakatago pa */
+}
+
+.nav-pill-row {
+  /* Idinagdag ang padding para may espasyo ang chevron sa gilid */
+  padding-left: 36px !important;
+  padding-right: 36px !important;
+
+  /* Inilipat ang mask dito para hindi mag-fade yung mismong chevron buttons */
   mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
   -webkit-mask-image: linear-gradient(to right, transparent, black 2%, black 98%, transparent);
 }
@@ -2217,9 +2224,10 @@ body.site-body::before {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
+  /* Solid background para hindi makita ang text sa likod */
   background-color: var(--surface-raised);
   border: 1px solid var(--line-2);
   color: var(--ink);
@@ -2237,21 +2245,24 @@ body.site-body::before {
   border-color: var(--ink);
 }
 
+/* Ibinalik sa 0 (gilid ng container) */
 .nav-scroll-left {
-  left: -10px;
+  left: 0;
 }
 
 .nav-scroll-right {
-  right: -10px;
+  right: 0;
 }
 
-/* Itago ang buttons sa mobile dahil natural nang nagswi-swipe ang mga daliri */
+/* Itago sa mobile */
 @media (max-width: 767.98px) {
   .nav-scroll-btn {
     display: none !important;
   }
 
-  .nav-pill-wrapper {
+  .nav-pill-row {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
     mask-image: none;
     -webkit-mask-image: none;
   }
