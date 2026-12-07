@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/../src/config.php';
@@ -98,17 +99,16 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
 
           <div class="mb-3">
             <label for="reg-name" class="form-label">Full Name</label>
-            <input 
-              type="text" 
-              name="name" 
-              id="reg-name" 
-              class="form-control <?= (!empty($errors['name']) ? 'is-invalid' : '') ?>" 
-              placeholder="e.g., Juan Dela Cruz" 
-              value="<?= e($nameInput) ?>" 
-              required 
+            <input
+              type="text"
+              name="name"
+              id="reg-name"
+              class="form-control <?= (!empty($errors['name']) ? 'is-invalid' : '') ?>"
+              placeholder="e.g., Juan Dela Cruz"
+              value="<?= e($nameInput) ?>"
+              required
               autocomplete="name"
-              autofocus
-            >
+              autofocus>
             <?php if (!empty($errors['name'])): ?>
               <div class="invalid-feedback"><?= e($errors['name']) ?></div>
             <?php endif; ?>
@@ -116,16 +116,15 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
 
           <div class="mb-3">
             <label for="reg-email" class="form-label">University Email Address</label>
-            <input 
-              type="email" 
-              name="email" 
-              id="reg-email" 
-              class="form-control <?= (!empty($errors['email']) ? 'is-invalid' : '') ?>" 
-              placeholder="e.g., yourname@campus.edu.ph" 
-              value="<?= e($emailInput) ?>" 
-              required 
-              autocomplete="email"
-            >
+            <input
+              type="email"
+              name="email"
+              id="reg-email"
+              class="form-control <?= (!empty($errors['email']) ? 'is-invalid' : '') ?>"
+              placeholder="e.g., yourname@campus.edu.ph"
+              value="<?= e($emailInput) ?>"
+              required
+              autocomplete="email">
             <?php if (!empty($errors['email'])): ?>
               <div class="invalid-feedback"><?= e($errors['email']) ?></div>
             <?php endif; ?>
@@ -134,30 +133,28 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label for="reg-password" class="form-label">Password (Min. 8 chars)</label>
-              <input 
-                type="password" 
-                name="password" 
-                id="reg-password" 
-                class="form-control <?= (!empty($errors['password']) ? 'is-invalid' : '') ?>" 
-                placeholder="Choose a strong password" 
-                required 
-                autocomplete="new-password"
-              >
+              <input
+                type="password"
+                name="password"
+                id="reg-password"
+                class="form-control <?= (!empty($errors['password']) ? 'is-invalid' : '') ?>"
+                placeholder="Choose a strong password"
+                required
+                autocomplete="new-password">
               <?php if (!empty($errors['password'])): ?>
                 <div class="invalid-feedback"><?= e($errors['password']) ?></div>
               <?php endif; ?>
             </div>
             <div class="col-md-6">
               <label for="reg-password-confirm" class="form-label">Confirm Password</label>
-              <input 
-                type="password" 
-                name="password_confirm" 
-                id="reg-password-confirm" 
-                class="form-control <?= (!empty($errors['password_confirm']) ? 'is-invalid' : '') ?>" 
-                placeholder="Repeat password" 
-                required 
-                autocomplete="new-password"
-              >
+              <input
+                type="password"
+                name="password_confirm"
+                id="reg-password-confirm"
+                class="form-control <?= (!empty($errors['password_confirm']) ? 'is-invalid' : '') ?>"
+                placeholder="Repeat password"
+                required
+                autocomplete="new-password">
               <?php if (!empty($errors['password_confirm'])): ?>
                 <div class="invalid-feedback"><?= e($errors['password_confirm']) ?></div>
               <?php endif; ?>
@@ -166,14 +163,13 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
 
           <div class="mb-4">
             <div class="form-check">
-              <input 
-                class="form-check-input <?= (!empty($errors['terms']) ? 'is-invalid' : '') ?>" 
-                type="checkbox" 
-                name="accept_terms" 
-                id="accept_terms" 
-                value="1" 
-                required
-              >
+              <input
+                class="form-check-input <?= (!empty($errors['terms']) ? 'is-invalid' : '') ?>"
+                type="checkbox"
+                name="accept_terms"
+                id="accept_terms"
+                value="1"
+                required>
               <label class="form-check-label small text-muted" for="accept_terms">
                 I agree to the <a href="#codeOfConductModal" data-bs-toggle="modal" data-bs-target="#codeOfConductModal" class="text-decoration-underline" style="color: var(--accent);">Hiroba Code of Conduct</a> and commit to upholding peer collaboration and academic integrity standards.
               </label>
