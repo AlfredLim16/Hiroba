@@ -87,14 +87,37 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
             <div class="d-flex justify-content-between align-items-center">
               <label for="login-password" class="form-label mb-0">Password</label>
             </div>
-            <input
-              type="password"
-              name="password"
-              id="login-password"
-              class="form-control mt-1 <?= ($errorMessage !== '' ? 'is-invalid' : '') ?>"
-              placeholder="Enter your account password"
-              required
-              autocomplete="current-password">
+            <!-- Binago natin ito para magkaroon ng relative container -->
+            <div class="position-relative">
+              <input
+                type="password"
+                name="password"
+                id="login-password"
+                class="form-control mt-1 <?= ($errorMessage !== '' ? 'is-invalid' : '') ?>"
+                placeholder="Enter your account password"
+                required
+                autocomplete="current-password"
+                style="padding-right: 45px !important;">
+
+              <!-- Eye Icon Button -->
+              <button
+                type="button"
+                id="togglePassword"
+                class="btn position-absolute top-50 end-0 translate-middle-y text-muted border-0 shadow-none"
+                style="z-index: 5; margin-top: 4px; padding: 0.5rem 1rem;"
+                aria-label="Toggle password visibility">
+                <!-- Eye Closed SVG -->
+                <svg id="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                </svg>
+                <!-- Eye Open SVG (Nakatago sa umpisa) -->
+                <svg id="eye-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
           </div>
 
           <div class="d-flex justify-content-between align-items-center mb-4">
@@ -131,6 +154,32 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
     </div>
   </div>
 </div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', function() {
+    const togglePassword = document.getElementById('togglePassword');
+    const passwordInput = document.getElementById('login-password');
+    const eyeOpen = document.getElementById('eye-open');
+    const eyeClosed = document.getElementById('eye-closed');
+
+    if (togglePassword && passwordInput) {
+      togglePassword.addEventListener('click', function() {
+        // I-toggle ang type ng input
+        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+        passwordInput.setAttribute('type', type);
+
+        // I-toggle ang icons
+        if (type === 'text') {
+          eyeOpen.style.display = 'block';
+          eyeClosed.style.display = 'none';
+        } else {
+          eyeOpen.style.display = 'none';
+          eyeClosed.style.display = 'block';
+        }
+      });
+    }
+  });
+</script>
 
 <?php
 renderFooter();

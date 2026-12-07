@@ -1,4 +1,4 @@
-USE hiroba;
+SET SQL_SAFE_UPDATES = 0;
 
 DELETE FROM audit_logs;
 DELETE FROM login_logs;
