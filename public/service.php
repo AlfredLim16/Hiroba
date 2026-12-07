@@ -113,7 +113,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $orderError = 'Order brief cannot exceed 2000 characters.';
     } else {
       try {
-        // Execute Stored Procedure sp_place_order
         // Execute Stored Procedure place_order
         $orderStmt = $pdo->prepare('
           CALL place_order(:service_id, :buyer_id, :brief, @new_order_id, @new_order_number)

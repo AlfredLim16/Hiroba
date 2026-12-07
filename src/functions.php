@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -12,14 +13,16 @@ require_once __DIR__ . '/config.php';
 /**
  * Escape dynamic content for safe HTML output.
  */
-function e(?string $value): string {
+function e(?string $value): string
+{
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
 
 /**
  * Ensure active PHP session is initialized if headers not sent.
  */
-function ensureSessionStarted(): void {
+function ensureSessionStarted(): void
+{
     if (session_status() !== PHP_SESSION_ACTIVE && !headers_sent()) {
         session_start();
     }
@@ -28,7 +31,8 @@ function ensureSessionStarted(): void {
 /**
  * Generate a cryptographically secure CSRF token and store it in session.
  */
-function generateCsrfToken(): string {
+function generateCsrfToken(): string
+{
     ensureSessionStarted();
 
     if (
@@ -49,7 +53,8 @@ function generateCsrfToken(): string {
 /**
  * Verify submitted CSRF token against active session token.
  */
-function verifyCsrfToken(?string $token, bool $singleUse = true): bool {
+function verifyCsrfToken(?string $token, bool $singleUse = false): bool
+{
     ensureSessionStarted();
 
     if (empty($token) || empty($_SESSION['csrf_token'])) {
@@ -77,7 +82,8 @@ function verifyCsrfToken(?string $token, bool $singleUse = true): bool {
 /**
  * Generate a hidden CSRF token form input field.
  */
-function csrfField(): string {
+function csrfField(): string
+{
     $token = generateCsrfToken();
     return '<input type="hidden" name="csrf_token" value="' . e($token) . '">';
 }
@@ -85,7 +91,8 @@ function csrfField(): string {
 /**
  * Set a transient flash message for the subsequent page request.
  */
-function setFlash(string $type, string $message): void {
+function setFlash(string $type, string $message): void
+{
     ensureSessionStarted();
 
     $_SESSION['flash'] = [
@@ -99,7 +106,8 @@ function setFlash(string $type, string $message): void {
  *
  * @return array{type: string, message: string}|null
  */
-function getFlash(): ?array {
+function getFlash(): ?array
+{
     ensureSessionStarted();
 
     if (isset($_SESSION['flash']) && is_array($_SESSION['flash'])) {
@@ -117,7 +125,8 @@ function getFlash(): ?array {
 /**
  * Check whether a flash message is currently queued.
  */
-function hasFlash(): bool {
+function hasFlash(): bool
+{
     ensureSessionStarted();
 
     return isset($_SESSION['flash']) && is_array($_SESSION['flash']);
@@ -126,7 +135,8 @@ function hasFlash(): bool {
 /**
  * Build an absolute application URL for a relative route.
  */
-function url(string $path = ''): string {
+function url(string $path = ''): string
+{
     $cleanPath = ltrim($path, '/');
     if ($cleanPath === '') {
         return APP_URL;
@@ -137,7 +147,8 @@ function url(string $path = ''): string {
 /**
  * Redirect client to an application route and terminate execution.
  */
-function redirect(string $path): void {
+function redirect(string $path): void
+{
     $targetUrl = str_starts_with($path, 'http://') || str_starts_with($path, 'https://')
         ? $path
         : url($path);
@@ -149,7 +160,8 @@ function redirect(string $path): void {
 /**
  * Render a vector SVG icon from the centralized sprite sheet.
  */
-function renderIcon(string $name, string $customClass = ''): string {
+function renderIcon(string $name, string $customClass = ''): string
+{
     $cleanName = str_starts_with($name, 'icon-') ? substr($name, 5) : $name;
     $safeName = e($cleanName);
     $safeClass = e($customClass);
@@ -162,14 +174,16 @@ function renderIcon(string $name, string $customClass = ''): string {
 /**
  * Format a numeric amount as Philippine Peso currency.
  */
-function formatPrice(float|int|string $amount): string {
+function formatPrice(float|int|string $amount): string
+{
     return '₱' . number_format((float)$amount, 2);
 }
 
 /**
  * Format a MySQL timestamp into a clean presentation string.
  */
-function formatDate(string $datetime, string $format = 'M j, Y'): string {
+function formatDate(string $datetime, string $format = 'M j, Y'): string
+{
     $time = strtotime($datetime);
     if ($time === false) {
         return $datetime;
@@ -180,7 +194,8 @@ function formatDate(string $datetime, string $format = 'M j, Y'): string {
 /**
  * Format timestamp into human-readable relative duration.
  */
-function formatRelativeTime(string $datetime): string {
+function formatRelativeTime(string $datetime): string
+{
     $timestamp = strtotime($datetime);
     if ($timestamp === false) {
         return $datetime;
@@ -207,7 +222,8 @@ function formatRelativeTime(string $datetime): string {
 /**
  * Transform text string into lowercase URL-safe slug.
  */
-function slugify(string $text): string {
+function slugify(string $text): string
+{
     $clean = preg_replace('~[^\pL\d]+~u', '-', $text);
     $clean = iconv('utf-8', 'us-ascii//TRANSLIT', (string)$clean);
     $clean = preg_replace('~[^-\w]+~', '', (string)$clean);
@@ -221,7 +237,8 @@ function slugify(string $text): string {
 /**
  * Truncate long paragraph strings gracefully at word boundaries.
  */
-function truncateText(string $text, int $limit = 120, string $append = '...'): string {
+function truncateText(string $text, int $limit = 120, string $append = '...'): string
+{
     if (mb_strlen($text) <= $limit) {
         return $text;
     }
@@ -239,7 +256,8 @@ function truncateText(string $text, int $limit = 120, string $append = '...'): s
 /**
  * Retrieve sanitized client IP address.
  */
-function getClientIp(): string {
+function getClientIp(): string
+{
     $rawIp = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
     $ipList = explode(',', (string)$rawIp);
     $cleanIp = trim($ipList[0]);
@@ -250,7 +268,8 @@ function getClientIp(): string {
 /**
  * Retrieve sanitized browser user agent.
  */
-function getUserAgent(): string {
+function getUserAgent(): string
+{
     $rawAgent = (string)($_SERVER['HTTP_USER_AGENT'] ?? 'Unknown Agent');
     return mb_substr(trim($rawAgent), 0, 250);
 }
@@ -258,7 +277,8 @@ function getUserAgent(): string {
 /**
  * Generate a unique URL-safe category slug (max 50 chars).
  */
-function generateUniqueCategorySlug(PDO $db, string $name, ?int $excludeId = null): string {
+function generateUniqueCategorySlug(PDO $db, string $name, ?int $excludeId = null): string
+{
     $baseSlug = substr(slugify($name), 0, 50);
     if ($baseSlug === '') {
         $baseSlug = 'cat-' . bin2hex(random_bytes(4));
@@ -291,7 +311,8 @@ function generateUniqueCategorySlug(PDO $db, string $name, ?int $excludeId = nul
  *
  * @return array{id: int, name: string, created: bool, reactivated: bool}
  */
-function findOrCreateCategory(PDO $db, string $name, ?string $description, int $actorId): array {
+function findOrCreateCategory(PDO $db, string $name, ?string $description, int $actorId): array
+{
     $cleanName = trim($name);
     $cleanDesc = $description !== null ? trim($description) : null;
     if ($cleanDesc === '') {

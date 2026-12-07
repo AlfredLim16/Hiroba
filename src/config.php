@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -6,7 +7,8 @@ declare(strict_types=1);
  * Strictly Vanilla PHP without external package managers.
  */
 
-function loadEnvFile(string $filePath): void {
+function loadEnvFile(string $filePath): void
+{
     if (!file_exists($filePath) || !is_readable($filePath)) {
         return;
     }
@@ -29,7 +31,8 @@ function loadEnvFile(string $filePath): void {
 
             // Strip enclosing quotes if present
             if ((str_starts_with($val, '"') && str_ends_with($val, '"')) ||
-                (str_starts_with($val, "'") && str_ends_with($val, "'"))) {
+                (str_starts_with($val, "'") && str_ends_with($val, "'"))
+            ) {
                 $val = substr($val, 1, -1);
             }
 
@@ -69,6 +72,7 @@ define('DB_PASS', (string)($_ENV['DB_PASS'] ?? ''));
 define('SESSION_LIFETIME', (int)($_ENV['SESSION_LIFETIME'] ?? 1800));
 define('CSRF_EXPIRY', (int)($_ENV['CSRF_EXPIRY'] ?? 3600));
 define('COOKIE_SECURE', filter_var($_ENV['COOKIE_SECURE'] ?? false, FILTER_VALIDATE_BOOLEAN));
+define('DB_SSL_CA', (string)($_ENV['DB_SSL_CA'] ?? ''));
 
 // File upload boundaries
 define('BASE_PATH', $baseDir);

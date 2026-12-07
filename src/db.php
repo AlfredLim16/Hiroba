@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -8,14 +9,21 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config.php';
 
-function getDbConnection(): PDO {
+function getDbConnection(): PDO
+{
     static $pdo = null;
 
     if ($pdo instanceof PDO) {
         return $pdo;
     }
 
+    // Base DSN
     $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', DB_HOST, DB_PORT, DB_NAME);
+
+    // TiDB Cloud enforces TLS. If SSL_CA is defined, append it.
+    if (defined('DB_SSL_CA') && DB_SSL_CA !== '') {
+        $dsn .= ';sslmode=VERIFY_IDENTITY;sslca=' . DB_SSL_CA;
+    }
 
     $options = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -47,7 +55,8 @@ function getDbConnection(): PDO {
  * @return mixed
  * @throws Throwable
  */
-function dbTransaction(callable $callback): mixed {
+function dbTransaction(callable $callback): mixed
+{
     $pdo = getDbConnection();
     $pdo->beginTransaction();
 
@@ -71,7 +80,8 @@ function dbTransaction(callable $callback): mixed {
  * @param array<string, mixed> $params
  * @return PDOStatement
  */
-function dbQuery(string $sql, array $params = []): PDOStatement {
+function dbQuery(string $sql, array $params = []): PDOStatement
+{
     $pdo = getDbConnection();
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);

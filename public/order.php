@@ -84,6 +84,7 @@ if (!$isBuyer && !$isSeller && !$isUserAdmin) {
 $orderError = '';
 
 // 2. Handle State Machine Action Transitions
+// 2. Handle State Machine Action Transitions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $submittedToken = (string)($_POST['csrf_token'] ?? '');
   if (!verifyCsrfToken($submittedToken)) {
@@ -95,45 +96,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $currentStatus = (string)$order['status'];
 
     try {
-      // Step 1: Seller Approves Order (pending -> in_progress)
+      // 1. Approve
       if ($action === 'approve_order' && $isSeller && $currentStatus === 'pending') {
-        $update = $pdo->prepare('
-          UPDATE orders 
-          SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() 
-          WHERE id = :id
-        ');
+        $update = $pdo->prepare('UPDATE orders SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() WHERE id = :id');
         $update->execute([':user_id' => $userId, ':id' => $orderId]);
-
         setFlash('success', 'Order has been approved! You may now begin work.');
         redirect('order.php?id=' . $orderId);
       }
 
-      // Step 2 & 3: Cancel or Reject Order (pending/in_progress -> cancelled)
+      // 2. Reject / Cancel
       elseif (($action === 'reject_order' || $action === 'cancel_order') && ($isBuyer || $isSeller)) {
-        if ($reason === '') {
-          $orderError = 'A written explanation is mandatory when rejecting or cancelling an order.';
-        } elseif (mb_strlen($reason) < 5) {
-          $orderError = 'Cancellation explanation must be at least 5 characters.';
+        if (mb_strlen($reason) < 5) {
+          $orderError = 'A written explanation (min 5 chars) is mandatory.';
         } else {
-          $canCancel = false;
-          if ($currentStatus === 'pending') {
-            $canCancel = true;
-          } elseif ($currentStatus === 'in_progress' && $isBuyer) {
-            $canCancel = true;
-          }
-
+          $canCancel = ($currentStatus === 'pending') || ($currentStatus === 'in_progress' && $isBuyer);
           if ($canCancel) {
-            $update = $pdo->prepare('
-              UPDATE orders 
-              SET status = \'cancelled\', last_changed_by = :user_id, cancelled_reason = :reason, updated_at = NOW() 
-              WHERE id = :id
-            ');
-            $update->execute([
-              ':user_id' => $userId,
-              ':reason' => $reason,
-              ':id' => $orderId
-            ]);
-
+            $update = $pdo->prepare('UPDATE orders SET status = \'cancelled\', last_changed_by = :user_id, cancelled_reason = :reason, updated_at = NOW() WHERE id = :id');
+            $update->execute([':user_id' => $userId, ':reason' => $reason, ':id' => $orderId]);
             setFlash('info', 'The order has been cancelled.');
             redirect('order.php?id=' . $orderId);
           } else {
@@ -142,14 +121,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
       }
 
-      // Step 4: Seller Submits Work Deliverable (in_progress -> submitted)
+      // 3. Submit Deliverable (Procedure)
       elseif ($action === 'submit_deliverable' && $isSeller && $currentStatus === 'in_progress') {
         if ($deliverableUrl === '' || !filter_var($deliverableUrl, FILTER_VALIDATE_URL)) {
-          $orderError = 'Please provide a valid cloud deliverable URL (e.g. Google Drive, Figma, GitHub).';
+          $orderError = 'Please provide a valid cloud deliverable URL.';
         } else {
-          $subStmt = $pdo->prepare('
-            CALL submit_order_deliverable(:order_id, :seller_id, :url, :notes)
-          ');
+          $subStmt = $pdo->prepare('CALL submit_order_deliverable(:order_id, :seller_id, :url, :notes)');
           $subStmt->execute([
             ':order_id' => $orderId,
             ':seller_id' => $userId,
@@ -157,56 +134,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':notes' => $reason !== '' ? $reason : 'Deliverable submitted for buyer review.'
           ]);
           $subStmt->closeCursor();
-
-          setFlash('success', 'Deliverable link submitted successfully! Waiting for buyer review.');
+          setFlash('success', 'Deliverable link submitted successfully!');
           redirect('order.php?id=' . $orderId);
         }
       }
 
-      // Step 6: Buyer Accepts Work (submitted -> completed)
+      // 4. Accept Work
       elseif ($action === 'accept_work' && $isBuyer && $currentStatus === 'submitted') {
-        $update = $pdo->prepare('
-          UPDATE orders 
-          SET status = \'completed\', last_changed_by = :user_id, updated_at = NOW() 
-          WHERE id = :id
-        ');
+        $update = $pdo->prepare('UPDATE orders SET status = \'completed\', last_changed_by = :user_id, updated_at = NOW() WHERE id = :id');
         $update->execute([':user_id' => $userId, ':id' => $orderId]);
-
-        setFlash('success', 'Congratulations! You have accepted the deliverable and marked the order as completed.');
+        setFlash('success', 'Congratulations! You have accepted the deliverable.');
         redirect('order.php?id=' . $orderId);
       }
 
-      // Step 7: Buyer Requests Changes (submitted -> in_progress)
+      // 5. Request Revision (Trigger handles count increment & history)
       elseif ($action === 'request_revision' && $isBuyer && $currentStatus === 'submitted') {
         if ($reason === '') {
-          $orderError = 'Please provide specific revision instructions for the seller.';
+          $orderError = 'Please provide specific revision instructions.';
         } else {
-          dbTransaction(function (PDO $db) use ($orderId, $userId, $reason) {
-            // Triggers increment_revision_count on orders
-            $msg = $db->prepare('
-              INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at)
-              VALUES (:order_id, :sender_id, \'revision_note\', :content, NOW())
-            ');
-            $msg->execute([
-              ':order_id' => $orderId,
-              ':sender_id' => $userId,
-              ':content' => $reason
-            ]);
+          // Insert revision note (Trigger automatically increments revision_count)
+          $msg = $pdo->prepare('INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at) VALUES (:order_id, :sender_id, \'revision_note\', :content, NOW())');
+          $msg->execute([':order_id' => $orderId, ':sender_id' => $userId, ':content' => $reason]);
 
-            // Triggers audit_order_status_change on orders
-            $update = $db->prepare('
-              UPDATE orders 
-              SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() 
-              WHERE id = :id
-            ');
-            $update->execute([':user_id' => $userId, ':id' => $orderId]);
-          });
+          // Update status (Trigger automatically logs this to history)
+          $update = $pdo->prepare('UPDATE orders SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() WHERE id = :id');
+          $update->execute([':user_id' => $userId, ':id' => $orderId]);
 
           setFlash('warn', 'Change request submitted. The order is now back In Progress.');
           redirect('order.php?id=' . $orderId);
         }
       } else {
-        $orderError = 'Invalid action or permission denied for this state transition.';
+        $orderError = 'Invalid action or permission denied.';
       }
     } catch (PDOException $e) {
       $orderError = 'Database operation error: ' . $e->getMessage();

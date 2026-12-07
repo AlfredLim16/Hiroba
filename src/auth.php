@@ -222,13 +222,9 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
     $userAgent = getUserAgent();
 
     if ($cleanEmail === '' || $password === '') {
-        return [
-            'success' => false,
-            'message' => 'Please provide both your campus email and password.'
-        ];
+        return ['success' => false, 'message' => 'Please provide both your campus email and password.'];
     }
 
-    // Check account status and lockout state
     $stmt = dbQuery(
         'SELECT id, name, email, password_hash, is_admin, is_active, failed_attempts, locked_until, ' .
             'TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS seconds_remaining ' .
@@ -239,126 +235,60 @@ function attemptLogin(string $email, string $password, bool $rememberEmail = fal
     $user = $stmt->fetch();
 
     if (!$user) {
-        // Record failed attempt for non-existent account
         dbQuery(
             'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
-            [
-                ':email' => $cleanEmail,
-                ':ip_address' => $ipAddress,
-                ':user_agent' => $userAgent,
-                ':status' => 'failed',
-                ':failure_reason' => 'user_not_found'
-            ]
+            [':email' => $cleanEmail, ':ip_address' => $ipAddress, ':user_agent' => $userAgent, ':status' => 'failed', ':failure_reason' => 'user_not_found']
         );
-
-        return [
-            'success' => false,
-            'message' => 'Invalid email address or password.'
-        ];
+        return ['success' => false, 'message' => 'Invalid email address or password.'];
     }
 
-    // Check brute-force lockout
     $secondsRemaining = (int)($user['seconds_remaining'] ?? 0);
     if ($secondsRemaining > 0) {
         $minutesLeft = (int)ceil($secondsRemaining / 60);
-
         dbQuery(
             'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
-            [
-                ':email' => $cleanEmail,
-                ':ip_address' => $ipAddress,
-                ':user_agent' => $userAgent,
-                ':status' => 'locked',
-                ':failure_reason' => 'account_locked'
-            ]
+            [':email' => $cleanEmail, ':ip_address' => $ipAddress, ':user_agent' => $userAgent, ':status' => 'locked', ':failure_reason' => 'account_locked']
         );
-
-        return [
-            'success' => false,
-            'message' => "This account is temporarily locked due to multiple failed sign-in attempts. Please try again in {$minutesLeft} minutes."
-        ];
+        return ['success' => false, 'message' => "This account is temporarily locked. Please try again in {$minutesLeft} minutes."];
     }
 
-    // Verify account active status
     if ((int)$user['is_active'] !== 1) {
-        return [
-            'success' => false,
-            'message' => 'Your student account is currently deactivated. Please contact the administrator desk.'
-        ];
+        return ['success' => false, 'message' => 'Your student account is currently deactivated.'];
     }
 
-    // Verify password hash
     if (!password_verify($password, (string)$user['password_hash'])) {
         dbQuery(
             'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
-            [
-                ':email' => $cleanEmail,
-                ':ip_address' => $ipAddress,
-                ':user_agent' => $userAgent,
-                ':status' => 'failed',
-                ':failure_reason' => 'invalid_password'
-            ]
+            [':email' => $cleanEmail, ':ip_address' => $ipAddress, ':user_agent' => $userAgent, ':status' => 'failed', ':failure_reason' => 'invalid_password']
         );
 
         $currentFailed = (int)$user['failed_attempts'] + 1;
         $remainingTries = max(0, 5 - $currentFailed);
+        $msg = ($remainingTries === 0) ? 'Maximum failed attempts reached. Account locked for 15 minutes.' : "Invalid credentials. {$remainingTries} attempt(s) remaining.";
 
-        if ($remainingTries === 0) {
-            $msg = 'Maximum failed attempts reached. Your account is now locked for 15 minutes.';
-        } else {
-            $msg = "Invalid email address or password. You have {$remainingTries} attempt(s) remaining before a 15-minute lockout.";
-        }
-
-        return [
-            'success' => false,
-            'message' => $msg
-        ];
+        return ['success' => false, 'message' => $msg];
     }
 
-    // Record successful login via stored procedure (resets failed_attempts and clears locked_until)
+    // Success (Stored procedure resets counters)
     dbQuery(
         'CALL record_login_attempt(:email, :ip_address, :user_agent, :status, :failure_reason)',
-        [
-            ':email' => $cleanEmail,
-            ':ip_address' => $ipAddress,
-            ':user_agent' => $userAgent,
-            ':status' => 'success',
-            ':failure_reason' => null
-        ]
+        [':email' => $cleanEmail, ':ip_address' => $ipAddress, ':user_agent' => $userAgent, ':status' => 'success', ':failure_reason' => null]
     );
 
-    // Regenerate session ID to mitigate session fixation attacks
     session_regenerate_id(true);
-
     $_SESSION['user_id'] = (int)$user['id'];
     $_SESSION['user_name'] = (string)$user['name'];
     $_SESSION['user_email'] = (string)$user['email'];
     $_SESSION['is_admin'] = (int)$user['is_admin'] === 1;
     $_SESSION['last_activity'] = time();
 
-    // Manage 'Remember Email' cookie
     if ($rememberEmail) {
-        setcookie('hiroba_saved_email', $cleanEmail, [
-            'expires' => time() + (14 * 86400),
-            'path' => '/',
-            'httponly' => true,
-            'samesite' => 'Lax',
-            'secure' => COOKIE_SECURE
-        ]);
+        setcookie('hiroba_saved_email', $cleanEmail, ['expires' => time() + (14 * 86400), 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => COOKIE_SECURE]);
     } else {
-        setcookie('hiroba_saved_email', '', [
-            'expires' => time() - 3600,
-            'path' => '/',
-            'httponly' => true,
-            'samesite' => 'Lax',
-            'secure' => COOKIE_SECURE
-        ]);
+        setcookie('hiroba_saved_email', '', ['expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => COOKIE_SECURE]);
     }
 
-    return [
-        'success' => true,
-        'message' => 'Sign-in successful. Welcome back!'
-    ];
+    return ['success' => true, 'message' => 'Sign-in successful. Welcome back!'];
 }
 
 /**
