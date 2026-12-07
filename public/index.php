@@ -320,58 +320,52 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
   </main>
 </div>
 
-// --- Chevron Scroll Logic for Categories ---
-function initCategoryChevrons() {
-const nav = document.getElementById('categoryNav');
-const leftBtn = document.getElementById('scrollLeftBtn');
-const rightBtn = document.getElementById('scrollRightBtn');
+<script>
+  // --- Chevron Scroll Logic for Categories ---
+  function initCategoryChevrons() {
+    const nav = document.getElementById('categoryNav');
+    const leftBtn = document.getElementById('scrollLeftBtn');
+    const rightBtn = document.getElementById('scrollRightBtn');
 
-if (!nav || !leftBtn || !rightBtn) return;
+    if (!nav || !leftBtn || !rightBtn) return;
 
-// Function para i-update kung kelan lalabas ang buttons
-const updateButtons = () => {
-// Kung ang content ay mas maliit sa container, itago lahat
-if (nav.scrollWidth <= nav.clientWidth) {
-  leftBtn.style.display='none' ;
-  rightBtn.style.display='none' ;
-  return;
-  }
-
-  // I-check kung nasa dulo na ba (right)
-  const isAtEnd=nav.scrollLeft + nav.clientWidth>= nav.scrollWidth - 2;
-  // I-check kung nasa umpisa pa ba (left)
-  const isAtStart = nav.scrollLeft <= 0;
-
-    leftBtn.style.display=isAtStart ? 'none' : 'flex' ;
-    rightBtn.style.display=isAtEnd ? 'none' : 'flex' ;
+    const updateButtons = () => {
+      if (nav.scrollWidth <= nav.clientWidth) {
+        leftBtn.style.display = 'none';
+        rightBtn.style.display = 'none';
+        return;
+      }
+      const isAtEnd = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2;
+      const isAtStart = nav.scrollLeft <= 0;
+      leftBtn.style.display = isAtStart ? 'none' : 'flex';
+      rightBtn.style.display = isAtEnd ? 'none' : 'flex';
     };
 
-    // Scroll function kapag pinindot ang buttons
-    leftBtn.addEventListener('click', ()=> {
-    nav.scrollBy({ left: -250, behavior: 'smooth' });
+    leftBtn.addEventListener('click', () => {
+      nav.scrollBy({
+        left: -250,
+        behavior: 'smooth'
+      });
     });
 
     rightBtn.addEventListener('click', () => {
-    nav.scrollBy({ left: 250, behavior: 'smooth' });
+      nav.scrollBy({
+        left: 250,
+        behavior: 'smooth'
+      });
     });
 
-    // I-update ang buttons kapag nag-scroll
     nav.addEventListener('scroll', updateButtons);
-
-    // I-update ang buttons kapag nag-resize ang window
     window.addEventListener('resize', updateButtons);
-
-    // Tawagin sa simula para malaman kung ipapakita agad
     setTimeout(updateButtons, 100);
-    }
+  }
 
-    // Siguraduhing maload ito
-    document.addEventListener('DOMContentLoaded', () => {
-    // Kung nasa app.js ito, pwedeng pagsamahin sa ibang init functions
+  document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('categoryNav')) {
-    initCategoryChevrons();
+      initCategoryChevrons();
     }
-    });
+  });
+</script>
 
-    <?php
-    renderFooter();
+<?php
+renderFooter();
