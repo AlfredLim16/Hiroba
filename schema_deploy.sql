@@ -206,3 +206,10 @@ SELECT
 FROM seller_profiles sp
 JOIN users u ON sp.user_id = u.id
 WHERE sp.status = 'pending';
+
+CREATE VIEW admin_users_list AS
+SELECT 
+  u.id AS user_id, u.name, u.email, u.is_admin, u.is_active, u.failed_attempts, u.locked_until, u.created_at AS registered_at,
+  sp.id AS seller_profile_id, sp.student_id, sp.status AS seller_status, sp.verified_at
+FROM users u
+LEFT JOIN seller_profiles sp ON u.id = sp.user_id;

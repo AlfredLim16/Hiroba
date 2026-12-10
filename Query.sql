@@ -451,6 +451,11 @@ SELECT *
 FROM admin_pending_sellers 
 ORDER BY applied_at ASC;
 
+-- GET ALL REGISTERED USERS FROM VIEW
+SELECT *
+FROM admin_users_list
+ORDER BY registered_at DESC;
+
 -- APPROVE SELLER APPLICATION
 START TRANSACTION;
 

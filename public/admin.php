@@ -15,7 +15,7 @@ $currentUser = currentUser();
 $adminId = (int)$currentUser['id'];
 
 $activeTab = trim((string)($_GET['tab'] ?? 'vetting'));
-if (!in_array($activeTab, ['vetting', 'reports', 'categories', 'unlock', 'analytics', 'audit'], true)) {
+if (!in_array($activeTab, ['vetting', 'users', 'reports', 'categories', 'unlock', 'analytics', 'audit'], true)) {
   $activeTab = 'vetting';
 }
 
@@ -408,6 +408,46 @@ if ($activeTab === 'vetting') {
   $pendingSellers = $vettingStmt->fetchAll();
 }
 
+// Registered Users Directory (from admin_users_list view)
+$allUsers = [];
+$userSearch = trim((string)($_GET['q'] ?? ''));
+$userRoleFilter = trim((string)($_GET['role'] ?? 'all'));
+if (!in_array($userRoleFilter, ['all', 'admin', 'seller', 'pending_seller', 'student'], true)) {
+  $userRoleFilter = 'all';
+}
+if ($activeTab === 'users') {
+  $whereClauses = [];
+  $params = [];
+
+  if ($userSearch !== '') {
+    $whereClauses[] = '(name LIKE :q_name OR email LIKE :q_email OR student_id LIKE :q_sid)';
+    $likeTerm = '%' . $userSearch . '%';
+    $params[':q_name'] = $likeTerm;
+    $params[':q_email'] = $likeTerm;
+    $params[':q_sid'] = $likeTerm;
+  }
+
+  if ($userRoleFilter === 'admin') {
+    $whereClauses[] = 'is_admin = 1';
+  } elseif ($userRoleFilter === 'seller') {
+    $whereClauses[] = "seller_status = 'approved'";
+  } elseif ($userRoleFilter === 'pending_seller') {
+    $whereClauses[] = "seller_status = 'pending'";
+  } elseif ($userRoleFilter === 'student') {
+    $whereClauses[] = "is_admin = 0 AND (seller_status IS NULL OR seller_status != 'approved')";
+  }
+
+  $usersSql = 'SELECT * FROM admin_users_list';
+  if (!empty($whereClauses)) {
+    $usersSql .= ' WHERE ' . implode(' AND ', $whereClauses);
+  }
+  $usersSql .= ' ORDER BY registered_at DESC';
+
+  $usersStmt = $pdo->prepare($usersSql);
+  $usersStmt->execute($params);
+  $allUsers = $usersStmt->fetchAll();
+}
+
 // Reports Queue
 $pendingReports = [];
 if ($activeTab === 'reports') {
@@ -540,6 +580,9 @@ renderHeader('Admin Desk — Hiroba', [
     <a href="<?= e(url('admin.php?tab=vetting')) ?>" class="nav-tab-pill <?= $activeTab === 'vetting' ? 'active' : '' ?>">
       Seller Vetting
     </a>
+    <a href="<?= e(url('admin.php?tab=users')) ?>" class="nav-tab-pill <?= $activeTab === 'users' ? 'active' : '' ?>">
+      Users
+    </a>
     <a href="<?= e(url('admin.php?tab=reports')) ?>" class="nav-tab-pill <?= $activeTab === 'reports' ? 'active' : '' ?>">
       Community Reports
     </a>
@@ -623,6 +666,114 @@ renderHeader('Admin Desk — Hiroba', [
                       <button type="submit" class="btn-tactile btn-outline btn-sm text-danger" onclick="return confirm('Reject this seller application?');">Reject</button>
                     </form>
                   </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php endif; ?>
+    </section>
+
+  <!-- TAB 1B: Registered Users Directory -->
+  <?php elseif ($activeTab === 'users'): ?>
+    <section>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h2 class="h3 mb-0">Registered Users</h2>
+        <span class="badge bg-secondary-subtle text-muted font-monospace"><?= count($allUsers) ?> User(s)</span>
+      </div>
+
+      <form action="<?= e(url('admin.php')) ?>" method="GET" class="row g-2 align-items-end mb-4">
+        <input type="hidden" name="tab" value="users">
+        <div class="col-md-5">
+          <label for="admin-user-search" class="form-label small text-muted mb-1">Search by name, email, or Student ID</label>
+          <input
+            type="text"
+            name="q"
+            id="admin-user-search"
+            class="form-control form-control-sm"
+            value="<?= e($userSearch) ?>"
+            placeholder="e.g., Juan, @university.edu, 2024-0001"
+          >
+        </div>
+        <div class="col-md-3">
+          <label for="admin-user-role" class="form-label small text-muted mb-1">Filter by role</label>
+          <select name="role" id="admin-user-role" class="form-select form-select-sm">
+            <option value="all" <?= $userRoleFilter === 'all' ? 'selected' : '' ?>>All Users</option>
+            <option value="student" <?= $userRoleFilter === 'student' ? 'selected' : '' ?>>Students (Non-Seller)</option>
+            <option value="seller" <?= $userRoleFilter === 'seller' ? 'selected' : '' ?>>Verified Sellers</option>
+            <option value="pending_seller" <?= $userRoleFilter === 'pending_seller' ? 'selected' : '' ?>>Pending Sellers</option>
+            <option value="admin" <?= $userRoleFilter === 'admin' ? 'selected' : '' ?>>Administrators</option>
+          </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+          <button type="submit" class="btn-tactile btn-accent btn-sm">Filter</button>
+          <?php if ($userSearch !== '' || $userRoleFilter !== 'all'): ?>
+            <a href="<?= e(url('admin.php?tab=users')) ?>" class="btn-tactile btn-outline btn-sm">Reset</a>
+          <?php endif; ?>
+        </div>
+      </form>
+
+      <?php if (empty($allUsers)): ?>
+        <div class="empty-state">
+          <div class="empty-state__icon-wrap">
+            <?= renderIcon('search', 'icon--xl') ?>
+          </div>
+          <h3 class="empty-state__title">No Matching Users</h3>
+          <p class="empty-state__text">No registered accounts match your current search or role filter.</p>
+        </div>
+      <?php else: ?>
+        <div class="table-responsive">
+          <table class="table align-middle" style="border: 1px solid var(--line);">
+            <thead style="background-color: var(--surface); font-size: 0.82rem; color: var(--ink-2);">
+              <tr>
+                <th>ID</th>
+                <th>User</th>
+                <th>Student ID</th>
+                <th>Role / Seller Status</th>
+                <th>Account Status</th>
+                <th>Registered</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($allUsers as $u): ?>
+                <?php
+                  $isLocked = !empty($u['locked_until']) && strtotime((string)$u['locked_until']) > time();
+                  $sellerStatus = (string)($u['seller_status'] ?? '');
+                ?>
+                <tr>
+                  <td class="font-monospace text-muted">#<?= (int)$u['user_id'] ?></td>
+                  <td>
+                    <strong><?= e($u['name']) ?></strong>
+                    <div class="small text-muted font-monospace"><?= e($u['email']) ?></div>
+                  </td>
+                  <td class="font-monospace small">
+                    <?= !empty($u['student_id']) ? e($u['student_id']) : '—' ?>
+                  </td>
+                  <td>
+                    <?php if ((int)$u['is_admin'] === 1): ?>
+                      <span class="badge bg-dark text-white font-monospace">Admin</span>
+                    <?php elseif ($sellerStatus === 'approved'): ?>
+                      <span class="badge bg-success-subtle text-success font-monospace">Verified Seller</span>
+                    <?php elseif ($sellerStatus === 'pending'): ?>
+                      <span class="badge bg-warning-subtle text-warning-emphasis font-monospace">Pending Seller</span>
+                    <?php elseif ($sellerStatus === 'rejected'): ?>
+                      <span class="badge bg-danger-subtle text-danger font-monospace">Rejected Seller</span>
+                    <?php elseif ($sellerStatus === 'suspended'): ?>
+                      <span class="badge bg-danger text-white font-monospace">Suspended Seller</span>
+                    <?php else: ?>
+                      <span class="badge bg-secondary-subtle text-muted font-monospace">Student</span>
+                    <?php endif; ?>
+                  </td>
+                  <td>
+                    <?php if ($isLocked): ?>
+                      <span class="badge bg-danger-subtle text-danger font-monospace">Locked</span>
+                    <?php elseif ((int)$u['is_active'] !== 1): ?>
+                      <span class="badge bg-secondary-subtle text-muted font-monospace">Inactive</span>
+                    <?php else: ?>
+                      <span class="badge bg-success-subtle text-success font-monospace">Active</span>
+                    <?php endif; ?>
+                  </td>
+                  <td class="small text-muted font-monospace"><?= e(formatDate($u['registered_at'], 'M d, Y h:i A')) ?></td>
                 </tr>
               <?php endforeach; ?>
             </tbody>
