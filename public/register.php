@@ -94,7 +94,7 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
         <?php endif; ?>
 
         <!-- Registration Form -->
-        <form action="<?= e(url('register.php')) ?>" method="POST" novalidate>
+        <form action="<?= e(url('register.php')) ?>" method="POST" id="register-form" novalidate>
           <?= csrfField() ?>
 
           <div class="mb-3">
@@ -108,6 +108,7 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
               value="<?= e($nameInput) ?>"
               required
               autocomplete="name"
+              enterkeyhint="next"
               autofocus>
             <?php if (!empty($errors['name'])): ?>
               <div class="invalid-feedback"><?= e($errors['name']) ?></div>
@@ -124,7 +125,8 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
               placeholder="e.g., yourname@campus.edu.ph"
               value="<?= e($emailInput) ?>"
               required
-              autocomplete="email">
+              autocomplete="email"
+              enterkeyhint="next">
             <?php if (!empty($errors['email'])): ?>
               <div class="invalid-feedback"><?= e($errors['email']) ?></div>
             <?php endif; ?>
@@ -142,6 +144,7 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
                   placeholder="Choose a strong password"
                   required
                   autocomplete="new-password"
+                  enterkeyhint="next"
                   style="padding-right: 45px !important;">
                 <button type="button" class="btn position-absolute top-50 translate-middle-y text-muted border-0 shadow-none d-flex align-items-center justify-content-center toggle-password" data-target="reg-password" style="right: 10px; z-index: 5; padding: 0; width: 32px; height: 32px;" aria-label="Toggle password visibility">
                   <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -170,6 +173,7 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
                   placeholder="Repeat password"
                   required
                   autocomplete="new-password"
+                  enterkeyhint="done"
                   style="padding-right: 45px !important;">
                 <button type="button" class="btn position-absolute top-50 translate-middle-y text-muted border-0 shadow-none d-flex align-items-center justify-content-center toggle-password" data-target="reg-password-confirm" style="right: 10px; z-index: 5; padding: 0; width: 32px; height: 32px;" aria-label="Toggle password visibility">
                   <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -206,7 +210,7 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
             </div>
           </div>
 
-          <button type="submit" class="btn-tactile btn-accent w-100 justify-content-center">
+          <button type="submit" id="register-submit-btn" class="btn-tactile btn-accent w-100 justify-content-center" disabled>
             <?= renderIcon('check', 'icon') ?>
             <span>Complete Registration</span>
           </button>
@@ -228,16 +232,13 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
 
     toggleButtons.forEach(button => {
       button.addEventListener('click', function() {
-        // Kunin ang ID ng input field na naka-attach sa button
         const targetId = this.getAttribute('data-target');
         const input = document.getElementById(targetId);
         if (!input) return;
 
-        // I-toggle ang type ng input
         const isPassword = input.getAttribute('type') === 'password';
         input.setAttribute('type', isPassword ? 'text' : 'password');
 
-        // I-toggle ang icons sa loob ng button na ito
         const eyeOpen = this.querySelector('.eye-open');
         const eyeClosed = this.querySelector('.eye-closed');
 
@@ -250,6 +251,75 @@ renderHeader('Join Marketplace - Academic Student Registration', ['current_page'
         }
       });
     });
+
+    const form = document.getElementById('register-form');
+    const nameInput = document.getElementById('reg-name');
+    const emailInput = document.getElementById('reg-email');
+    const passwordInput = document.getElementById('reg-password');
+    const confirmInput = document.getElementById('reg-password-confirm');
+    const termsCheckbox = document.getElementById('accept_terms');
+    const submitBtn = document.getElementById('register-submit-btn');
+
+    if (form && nameInput && emailInput && passwordInput && confirmInput && termsCheckbox && submitBtn) {
+      const textFields = [nameInput, emailInput, passwordInput, confirmInput];
+
+      const updateSubmitState = () => {
+        const allFilled =
+          nameInput.value.trim() !== '' &&
+          emailInput.value.trim() !== '' &&
+          passwordInput.value !== '' &&
+          confirmInput.value !== '' &&
+          termsCheckbox.checked;
+        submitBtn.disabled = !allFilled;
+      };
+
+      const focusFirstIncomplete = () => {
+        const firstEmpty = textFields.find(f => (f.type === 'password' ? f.value === '' : f.value.trim() === ''));
+        if (firstEmpty) {
+          firstEmpty.focus();
+        } else if (!termsCheckbox.checked) {
+          termsCheckbox.focus();
+        }
+      };
+
+      textFields.forEach((field, index) => {
+        field.addEventListener('input', updateSubmitState);
+        field.addEventListener('change', updateSubmitState);
+
+        field.addEventListener('keydown', function(e) {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+
+          const nextField = textFields[index + 1];
+          if (nextField) {
+            nextField.focus();
+          } else {
+            updateSubmitState();
+            if (!submitBtn.disabled) {
+              form.requestSubmit();
+            } else {
+              focusFirstIncomplete();
+            }
+          }
+        });
+      });
+
+      termsCheckbox.addEventListener('change', updateSubmitState);
+      termsCheckbox.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        updateSubmitState();
+        if (!submitBtn.disabled) {
+          form.requestSubmit();
+        } else {
+          focusFirstIncomplete();
+        }
+      });
+
+      updateSubmitState();
+      setTimeout(updateSubmitState, 150);
+      setTimeout(updateSubmitState, 500);
+    }
   });
 </script>
 

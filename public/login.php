@@ -66,7 +66,7 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
         <?php endif; ?>
 
         <!-- Login Form -->
-        <form action="<?= e(url('login.php')) ?>" method="POST" novalidate>
+        <form action="<?= e(url('login.php')) ?>" method="POST" id="login-form" novalidate>
           <?= csrfField() ?>
 
           <div class="mb-3">
@@ -80,6 +80,7 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
               value="<?= e($emailInput) ?>"
               required
               autocomplete="email"
+              enterkeyhint="next"
               autofocus>
           </div>
 
@@ -98,6 +99,7 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
                 placeholder="Enter your account password"
                 required
                 autocomplete="current-password"
+                enterkeyhint="done"
                 style="padding-right: 45px !important;">
 
               <!-- Eye Icon Button -->
@@ -138,7 +140,7 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
             </div>
           </div>
 
-          <button type="submit" class="btn-tactile btn-accent w-100 justify-content-center">
+          <button type="submit" id="login-submit-btn" class="btn-tactile btn-accent w-100 justify-content-center" disabled>
             <?= renderIcon('check', 'icon') ?>
             <span>Sign In</span>
           </button>
@@ -160,18 +162,19 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    const togglePassword = document.getElementById('togglePassword');
+    const form = document.getElementById('login-form');
+    const emailInput = document.getElementById('login-email');
     const passwordInput = document.getElementById('login-password');
+    const submitBtn = document.getElementById('login-submit-btn');
+    const togglePassword = document.getElementById('togglePassword');
     const eyeOpen = document.getElementById('eye-open');
     const eyeClosed = document.getElementById('eye-closed');
 
     if (togglePassword && passwordInput) {
       togglePassword.addEventListener('click', function() {
-        // I-toggle ang type ng input
         const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
         passwordInput.setAttribute('type', type);
 
-        // I-toggle ang icons
         if (type === 'text') {
           eyeOpen.style.display = 'block';
           eyeClosed.style.display = 'none';
@@ -180,6 +183,42 @@ renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login
           eyeClosed.style.display = 'block';
         }
       });
+    }
+
+    if (form && emailInput && passwordInput && submitBtn) {
+      const fields = [emailInput, passwordInput];
+
+      const updateSubmitState = () => {
+        const allFilled = emailInput.value.trim() !== '' && passwordInput.value !== '';
+        submitBtn.disabled = !allFilled;
+      };
+
+      fields.forEach((field, index) => {
+        field.addEventListener('input', updateSubmitState);
+        field.addEventListener('change', updateSubmitState);
+
+        field.addEventListener('keydown', function(e) {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+
+          const nextField = fields[index + 1];
+          if (nextField) {
+            nextField.focus();
+          } else {
+            updateSubmitState();
+            if (!submitBtn.disabled) {
+              form.requestSubmit();
+            } else {
+              const firstEmpty = fields.find(f => f.value.trim() === '');
+              if (firstEmpty) firstEmpty.focus();
+            }
+          }
+        });
+      });
+
+      updateSubmitState();
+      setTimeout(updateSubmitState, 150);
+      setTimeout(updateSubmitState, 500);
     }
   });
 </script>

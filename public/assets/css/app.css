@@ -449,6 +449,20 @@ label,
   transition: transform var(--motion-click);
 }
 
+.btn-tactile:disabled,
+.btn-tactile[disabled] {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.btn-accent:disabled:hover,
+.btn-accent[disabled]:hover {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
 .btn-accent {
   background-color: var(--accent);
   color: #ffffff;
