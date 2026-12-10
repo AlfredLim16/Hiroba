@@ -206,21 +206,23 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
 
       <!-- Vetted Seller Profile Card -->
       <section class="seller-profile-card p-4 rounded mb-4" style="background-color: var(--surface); border: 1px solid var(--line);">
-        <div class="d-flex align-items-center gap-3 mb-3">
-          <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center bg-secondary-subtle" style="width: 56px; height: 56px;">
+        <div class="d-flex align-items-start align-items-sm-center gap-3 mb-3">
+          <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center bg-secondary-subtle flex-shrink-0" style="width: 56px; height: 56px;">
             <?php if (!empty($service['seller_photo']) && uploadExists($service['seller_photo'])): ?>
               <img src="<?= e(url($service['seller_photo'])) ?>" alt="<?= e($service['seller_name']) ?>" class="w-100 h-100 object-fit-cover">
             <?php else: ?>
               <?= renderIcon('user', 'icon--lg text-muted') ?>
             <?php endif; ?>
           </div>
-          <div>
-            <div class="d-flex align-items-center gap-2">
+          <div class="flex-grow-1" style="min-width: 0;">
+            <div class="d-flex flex-wrap align-items-center gap-2">
               <h3 class="h3 mb-0" style="font-size: 1.15rem;"><?= e($service['seller_name']) ?></h3>
-              <?= renderIcon('verified', 'icon--sm text-ok') ?>
               <span class="pill pill--completed" style="font-size: 0.60rem;">Verified Student Seller</span>
             </div>
-            <small class="text-muted">Campus Peer Talent</small>
+            <div class="d-flex align-items-center gap-1 mt-1 small text-muted">
+              <?= renderIcon('verified', 'icon--sm text-ok flex-shrink-0') ?>
+              <span>Campus Peer Talent</span>
+            </div>
           </div>
         </div>
 
