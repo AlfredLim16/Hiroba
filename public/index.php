@@ -330,15 +330,19 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
     if (!nav || !leftBtn || !rightBtn) return;
 
     const updateButtons = () => {
-      if (nav.scrollWidth <= nav.clientWidth) {
+      const canScroll = nav.scrollWidth > nav.clientWidth + 1;
+      if (!canScroll) {
         leftBtn.style.display = 'none';
         rightBtn.style.display = 'none';
+        nav.classList.remove('fade-left', 'fade-right');
         return;
       }
+      const isAtStart = nav.scrollLeft <= 1;
       const isAtEnd = nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 2;
-      const isAtStart = nav.scrollLeft <= 0;
       leftBtn.style.display = isAtStart ? 'none' : 'flex';
       rightBtn.style.display = isAtEnd ? 'none' : 'flex';
+      nav.classList.toggle('fade-left', !isAtStart);
+      nav.classList.toggle('fade-right', !isAtEnd);
     };
 
     leftBtn.addEventListener('click', () => {
@@ -355,8 +359,9 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
       });
     });
 
-    nav.addEventListener('scroll', updateButtons);
+    nav.addEventListener('scroll', updateButtons, { passive: true });
     window.addEventListener('resize', updateButtons);
+    updateButtons();
     setTimeout(updateButtons, 100);
   }
 
