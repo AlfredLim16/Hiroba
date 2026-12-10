@@ -284,16 +284,42 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
                     name="brief"
                     id="order-brief"
                     rows="4"
+                    minlength="10"
+                    maxlength="2000"
                     class="form-control"
                     placeholder="Describe your requirements, deadlines, and project details for the student freelancer..."
                     required><?= e($briefInput) ?></textarea>
+                  <small id="order-brief-hint" class="text-muted d-block mt-1">Minimum 10 characters required before placing an order.</small>
                 </div>
 
-                <button type="submit" class="btn-tactile btn-accent w-100 justify-content-center mb-2">
+                <button type="submit" id="order-submit-btn" class="btn-tactile btn-accent w-100 justify-content-center mb-2" disabled>
                   <?= renderIcon('check', 'icon') ?>
                   <span>Order Now &bull; <?= e(formatPrice((float)$service['price'])) ?></span>
                 </button>
               </form>
+              <script>
+                document.addEventListener('DOMContentLoaded', function() {
+                  const brief = document.getElementById('order-brief');
+                  const btn = document.getElementById('order-submit-btn');
+                  const hint = document.getElementById('order-brief-hint');
+                  if (!brief || !btn) return;
+
+                  const syncOrderBtn = () => {
+                    const len = brief.value.trim().length;
+                    const ready = len >= 10;
+                    btn.disabled = !ready;
+                    if (hint) {
+                      hint.textContent = ready
+                        ? 'Brief looks good. Ready to place your order.'
+                        : 'Minimum 10 characters required (' + len + '/10).';
+                    }
+                  };
+
+                  brief.addEventListener('input', syncOrderBtn);
+                  brief.addEventListener('change', syncOrderBtn);
+                  syncOrderBtn();
+                });
+              </script>
             <?php endif; ?>
 
             <!-- Community Safety & Reporting -->

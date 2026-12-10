@@ -305,8 +305,10 @@ textarea,
 }
 
 input:not([type="checkbox"]):not([type="radio"])::placeholder,
-textarea::placeholder {
+textarea::placeholder,
+.form-control::placeholder {
   color: var(--muted) !important;
+  opacity: 0.52 !important;
   font-weight: 300 !important;
 }
 
@@ -1249,6 +1251,7 @@ label,
 
 .search-box__input::placeholder {
   color: var(--muted) !important;
+  opacity: 0.55 !important;
   font-weight: 300 !important;
 }
 
@@ -1696,7 +1699,7 @@ label,
 [data-theme="dark"] textarea::placeholder,
 [data-theme="dark"] .form-control::placeholder {
   color: var(--muted) !important;
-  opacity: 1 !important;
+  opacity: 0.55 !important;
 }
 
 [data-theme="dark"] .search-box {
