@@ -5,6 +5,7 @@ require_once __DIR__ . '/../src/config.php';
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/functions.php';
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/upload.php';
 require_once __DIR__ . '/../src/layout.php';
 
 // Strict Admin Gate
@@ -669,7 +670,7 @@ renderHeader('Admin Desk — Hiroba', [
                     <div class="small text-truncate"><?= e($seller['bio']) ?></div>
                   </td>
                   <td>
-                    <?php if (!empty($seller['id_card_path']) && file_exists(__DIR__ . '/' . $seller['id_card_path'])): ?>
+                    <?php if (!empty($seller['id_card_path']) && uploadExists($seller['id_card_path'])): ?>
                       <a href="<?= e(url($seller['id_card_path'])) ?>" target="_blank" rel="noopener noreferrer" class="btn-tactile btn-outline btn-sm">
                         <?= renderIcon('link', 'icon--sm') ?>
                         <span>View ID</span>

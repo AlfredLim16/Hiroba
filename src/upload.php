@@ -9,6 +9,186 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/db.php';
+
+/**
+ * Normalize and validate a relative upload path (e.g., "avatars/abc123.png").
+ */
+function normalizeUploadRelativePath(string $path): ?string
+{
+    $clean = str_replace('\\', '/', trim($path));
+    $clean = ltrim($clean, '/');
+    if (str_starts_with($clean, 'uploads/')) {
+        $clean = substr($clean, 8);
+    }
+
+    if ($clean === '' || str_contains($clean, '..')) {
+        return null;
+    }
+
+    if (!preg_match('/^[a-zA-Z0-9_\/-]+\.(jpg|jpeg|png|webp)$/i', $clean)) {
+        return null;
+    }
+
+    return $clean;
+}
+
+/**
+ * Ensure the uploaded_files BLOB mirror table exists (safe runtime guard).
+ */
+function ensureUploadedFilesTable(PDO $pdo): void
+{
+    static $ensured = false;
+    if ($ensured) {
+        return;
+    }
+
+    $pdo->exec('
+        CREATE TABLE IF NOT EXISTS uploaded_files (
+            relative_path VARCHAR(255) NOT NULL PRIMARY KEY,
+            mime_type VARCHAR(50) NOT NULL,
+            file_data MEDIUMBLOB NOT NULL,
+            file_size INT NOT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+    ');
+    $ensured = true;
+}
+
+/**
+ * Mirror a saved image file into the database BLOB table for persistence across redeploys.
+ */
+function mirrorUploadToDb(string $relativePath, string $mimeType, string $fullFilePath): void
+{
+    $cleanRel = normalizeUploadRelativePath($relativePath);
+    if ($cleanRel === null || !is_file($fullFilePath)) {
+        return;
+    }
+
+    $bytes = @file_get_contents($fullFilePath);
+    if ($bytes === false) {
+        return;
+    }
+
+    try {
+        $pdo = getDbConnection();
+        ensureUploadedFilesTable($pdo);
+
+        $stmt = $pdo->prepare('
+            INSERT INTO uploaded_files (relative_path, mime_type, file_data, file_size)
+            VALUES (:path, :mime, :data, :size)
+            ON DUPLICATE KEY UPDATE
+                mime_type = VALUES(mime_type),
+                file_data = VALUES(file_data),
+                file_size = VALUES(file_size),
+                updated_at = NOW()
+        ');
+        $stmt->bindValue(':path', $cleanRel, PDO::PARAM_STR);
+        $stmt->bindValue(':mime', $mimeType, PDO::PARAM_STR);
+        $stmt->bindValue(':data', $bytes, PDO::PARAM_LOB);
+        $stmt->bindValue(':size', strlen($bytes), PDO::PARAM_INT);
+        $stmt->execute();
+    } catch (Throwable $e) {
+        error_log('[Hiroba Upload Mirror] Failed to mirror upload to DB: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Restore a missing upload file from the database BLOB mirror back to local disk.
+ *
+ * @return array{mime_type: string, file_data: string, file_size: int, full_path: string}|null
+ */
+function restoreUploadFromDb(string $relativePath): ?array
+{
+    $cleanRel = normalizeUploadRelativePath($relativePath);
+    if ($cleanRel === null) {
+        return null;
+    }
+
+    try {
+        $pdo = getDbConnection();
+        ensureUploadedFilesTable($pdo);
+
+        $stmt = $pdo->prepare('
+            SELECT mime_type, file_data, file_size
+            FROM uploaded_files
+            WHERE relative_path = :path
+            LIMIT 1
+        ');
+        $stmt->execute([':path' => $cleanRel]);
+        $row = $stmt->fetch();
+
+        if (!$row || !isset($row['file_data'])) {
+            return null;
+        }
+
+        $data = is_resource($row['file_data']) ? (string)stream_get_contents($row['file_data']) : (string)$row['file_data'];
+        $fullPath = UPLOAD_PATH . '/' . $cleanRel;
+        $dir = dirname($fullPath);
+
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        if (is_dir($dir) && is_writable($dir)) {
+            @file_put_contents($fullPath, $data, LOCK_EX);
+            @chmod($fullPath, 0644);
+        }
+
+        return [
+            'mime_type' => (string)$row['mime_type'],
+            'file_data' => $data,
+            'file_size' => strlen($data),
+            'full_path' => $fullPath
+        ];
+    } catch (Throwable $e) {
+        error_log('[Hiroba Upload Restore] Failed to restore upload from DB: ' . $e->getMessage());
+        return null;
+    }
+}
+
+/**
+ * Check whether an uploaded asset exists either on local disk or in the database BLOB mirror.
+ */
+function uploadExists(?string $webPath): bool
+{
+    if ($webPath === null || trim($webPath) === '') {
+        return false;
+    }
+
+    $trimmed = ltrim(str_replace('\\', '/', trim($webPath)), '/');
+    if (is_file(PUBLIC_PATH . '/' . $trimmed)) {
+        return true;
+    }
+
+    if (!str_starts_with($trimmed, 'uploads/')) {
+        return false;
+    }
+
+    $cleanRel = normalizeUploadRelativePath($trimmed);
+    if ($cleanRel === null) {
+        return false;
+    }
+
+    static $dbPresenceCache = [];
+    if (array_key_exists($cleanRel, $dbPresenceCache)) {
+        return $dbPresenceCache[$cleanRel];
+    }
+
+    try {
+        $pdo = getDbConnection();
+        ensureUploadedFilesTable($pdo);
+
+        $stmt = $pdo->prepare('SELECT 1 FROM uploaded_files WHERE relative_path = :path LIMIT 1');
+        $stmt->execute([':path' => $cleanRel]);
+        $exists = (bool)$stmt->fetchColumn();
+        $dbPresenceCache[$cleanRel] = $exists;
+        return $exists;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
 
 /**
  * Validate an uploaded image file against size, MIME type, and dimension rules.
@@ -217,6 +397,9 @@ function processAndSaveImage(array $file, string $subDirectory = '', int $maxDim
 
     $relativeStoragePath = ($cleanSub !== '' ? $cleanSub . '/' : '') . $fileName;
 
+    // Mirror processed image bytes into database BLOB storage for ephemeral hosts (e.g., Render)
+    mirrorUploadToDb($relativeStoragePath, $mimeType, $targetFilePath);
+
     return [
         'success' => true,
         'path' => $relativeStoragePath
@@ -228,17 +411,30 @@ function processAndSaveImage(array $file, string $subDirectory = '', int $maxDim
  */
 function deleteUploadedImage(string $relativePath): bool
 {
-    $cleanRel = str_replace(['..', '\\'], ['', '/'], ltrim($relativePath, '/'));
-    if ($cleanRel === '') {
+    $cleanRel = normalizeUploadRelativePath($relativePath);
+    if ($cleanRel === null) {
         return false;
     }
 
+    $deleted = false;
     $fullPath = UPLOAD_PATH . '/' . $cleanRel;
     if (file_exists($fullPath) && is_file($fullPath)) {
-        return @unlink($fullPath);
+        $deleted = @unlink($fullPath);
     }
 
-    return false;
+    try {
+        $pdo = getDbConnection();
+        ensureUploadedFilesTable($pdo);
+        $stmt = $pdo->prepare('DELETE FROM uploaded_files WHERE relative_path = :path');
+        $stmt->execute([':path' => $cleanRel]);
+        if ($stmt->rowCount() > 0) {
+            $deleted = true;
+        }
+    } catch (Throwable $e) {
+        error_log('[Hiroba Upload Delete] Failed to delete mirrored upload from DB: ' . $e->getMessage());
+    }
+
+    return $deleted;
 }
 
 /**

@@ -6,6 +6,7 @@ require_once __DIR__ . '/../src/config.php';
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/functions.php';
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/upload.php';
 require_once __DIR__ . '/../src/layout.php';
 
 $serviceId = max(0, (int)($_GET['id'] ?? 0));
@@ -170,7 +171,7 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
       <!-- Portfolio Gallery / Showcase -->
       <div class="service-gallery mb-5">
         <div class="thumb-wrapper rounded border" style="aspect-ratio: 4 / 3; max-height: 480px; overflow: hidden; background-color: var(--surface);">
-          <?php if (!empty($images[0]['image_path']) && file_exists(__DIR__ . '/' . $images[0]['image_path'])): ?>
+          <?php if (!empty($images[0]['image_path']) && uploadExists($images[0]['image_path'])): ?>
             <img
               src="<?= e(url($images[0]['image_path'])) ?>"
               alt="<?= e($service['title']) ?>"
@@ -207,7 +208,7 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
       <section class="seller-profile-card p-4 rounded mb-4" style="background-color: var(--surface); border: 1px solid var(--line);">
         <div class="d-flex align-items-center gap-3 mb-3">
           <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center bg-secondary-subtle" style="width: 56px; height: 56px;">
-            <?php if (!empty($service['seller_photo']) && file_exists(__DIR__ . '/' . $service['seller_photo'])): ?>
+            <?php if (!empty($service['seller_photo']) && uploadExists($service['seller_photo'])): ?>
               <img src="<?= e(url($service['seller_photo'])) ?>" alt="<?= e($service['seller_name']) ?>" class="w-100 h-100 object-fit-cover">
             <?php else: ?>
               <?= renderIcon('user', 'icon--lg text-muted') ?>

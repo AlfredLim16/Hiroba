@@ -1,0 +1,7 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Auto-restore missing uploaded images from Aiven DB mirror when Render disk resets
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^uploads/(.+)$ upload-serve.php?file=$1 [L,QSA]
+</IfModule>

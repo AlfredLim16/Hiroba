@@ -6,6 +6,7 @@ require_once __DIR__ . '/../src/config.php';
 require_once __DIR__ . '/../src/db.php';
 require_once __DIR__ . '/../src/functions.php';
 require_once __DIR__ . '/../src/auth.php';
+require_once __DIR__ . '/../src/upload.php';
 require_once __DIR__ . '/../src/layout.php';
 
 // Request Parameters and Sanitization
@@ -228,7 +229,7 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
             <article class="service-card flex-grow-1">
               <a href="<?= e(url('service.php?id=' . (int)$service['service_id'])) ?>" class="text-decoration-none color-inherit d-flex flex-column h-100">
                 <div class="thumb-wrapper">
-                  <?php if (!empty($service['primary_image_path']) && file_exists(__DIR__ . '/' . $service['primary_image_path'])): ?>
+                  <?php if (!empty($service['primary_image_path']) && uploadExists($service['primary_image_path'])): ?>
                     <img
                       src="<?= e(url($service['primary_image_path'])) ?>"
                       alt="<?= e($service['title']) ?>"

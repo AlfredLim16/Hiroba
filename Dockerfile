@@ -17,9 +17,10 @@ RUN a2enmod rewrite
 # Kopyahin ang lahat ng files mula sa iyong repo papunta sa web root ng Apache
 COPY . /var/www/html/
 
-# Palitan ang document root ng Apache para sa public/ folder ng Hiroba
+# Palitan ang document root ng Apache para sa public/ folder ng Hiroba at i-enable ang .htaccess
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
 RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+RUN sed -ri -e 's/AllowOverride None/AllowOverride All/g' /etc/apache2/apache2.conf
 ENV APACHE_DOCUMENT_ROOT /var/www/html/public
 
 # I-set ang tamang permissions para sa uploads folder
