@@ -123,8 +123,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       // 3. Submit Deliverable (Procedure)
       elseif ($action === 'submit_deliverable' && $isSeller && $currentStatus === 'in_progress') {
-        if ($deliverableUrl === '' || !filter_var($deliverableUrl, FILTER_VALIDATE_URL)) {
-          $orderError = 'Please provide a valid cloud deliverable URL.';
+        $urlScheme = strtolower((string)(parse_url($deliverableUrl, PHP_URL_SCHEME) ?? ''));
+        if ($deliverableUrl === '' || !filter_var($deliverableUrl, FILTER_VALIDATE_URL) || !in_array($urlScheme, ['http', 'https'], true)) {
+          $orderError = 'Please provide a valid HTTP or HTTPS cloud deliverable URL.';
         } else {
           $subStmt = $pdo->prepare('CALL submit_order_deliverable(:order_id, :seller_id, :url, :notes)');
           $subStmt->execute([
@@ -152,13 +153,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($reason === '') {
           $orderError = 'Please provide specific revision instructions.';
         } else {
-          // Insert revision note (Trigger automatically increments revision_count)
-          $msg = $pdo->prepare('INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at) VALUES (:order_id, :sender_id, \'revision_note\', :content, NOW())');
-          $msg->execute([':order_id' => $orderId, ':sender_id' => $userId, ':content' => $reason]);
+          dbTransaction(function (PDO $db) use ($orderId, $userId, $reason) {
+            // Insert revision note (Trigger automatically increments revision_count)
+            $msg = $db->prepare('INSERT INTO order_messages (order_id, sender_id, message_type, content, created_at) VALUES (:order_id, :sender_id, \'revision_note\', :content, NOW())');
+            $msg->execute([':order_id' => $orderId, ':sender_id' => $userId, ':content' => $reason]);
 
-          // Update status (Trigger automatically logs this to history)
-          $update = $pdo->prepare('UPDATE orders SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() WHERE id = :id');
-          $update->execute([':user_id' => $userId, ':id' => $orderId]);
+            // Update status (Trigger automatically logs this to history)
+            $update = $db->prepare('UPDATE orders SET status = \'in_progress\', last_changed_by = :user_id, updated_at = NOW() WHERE id = :id');
+            $update->execute([':user_id' => $userId, ':id' => $orderId]);
+          });
 
           setFlash('warn', 'Change request submitted. The order is now back In Progress.');
           redirect('order.php?id=' . $orderId);

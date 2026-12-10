@@ -90,6 +90,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       setFlash('danger', 'Administrator accounts cannot apply to become sellers. Please register a separate student account to offer services.');
       redirect('settings.php');
     }
+    if ($sellerProfile && ($sellerProfile['status'] ?? '') === 'suspended') {
+      setFlash('danger', 'Your seller account is suspended and cannot be modified. Please contact Hiroba Administration.');
+      redirect('settings.php');
+    }
     $studentId = trim((string)($_POST['student_id'] ?? ''));
     $bio = trim((string)($_POST['bio'] ?? ''));
 
@@ -140,7 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ':user_id' => $userId,
             ':student_id' => $studentId,
             ':bio' => $bio,
-            ':photo_path' => $photoPath ?? 'assets/images/default-avatar.png',
+            ':photo_path' => $photoPath ?? '',
             ':id_doc' => $idPhotoPath
           ]);
 
@@ -165,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           $upd->execute([
             ':student_id' => $studentId,
             ':bio' => $bio,
-            ':photo_path' => $photoPath,
+            ':photo_path' => $photoPath ?? '',
             ':id_doc' => $idPhotoPath,
             ':status' => $nextStatus,
             ':admin_feedback' => $nextFeedback,
@@ -179,7 +183,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         redirect('settings.php');
       } catch (PDOException $e) {
-        $sellerErrors['student_id'] = 'This Student ID number is already registered to another account.';
+        if ((string)$e->getCode() === '23000') {
+          $sellerErrors['student_id'] = 'This Student ID number is already registered to another account.';
+        } else {
+          $sellerErrors['bio'] = 'Unable to save seller profile right now. Please try again.';
+        }
       }
     }
   }
@@ -320,8 +328,21 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
             <div class="row g-3 mb-4">
               <div class="col-md-6">
                 <label for="seller-photo" class="form-label">Profile Avatar (Max 2MB)</label>
-                <input type="file" name="photo" id="seller-photo" class="form-control" accept="image/jpeg,image/png,image/webp">
-                <small class="text-muted">Display avatar shown on your public service cards.</small>
+                <?php if (!empty($sellerProfile['photo_path']) && uploadExists($sellerProfile['photo_path'])): ?>
+                  <div class="d-flex align-items-center gap-3 mb-2">
+                    <img
+                      src="<?= e(url($sellerProfile['photo_path'])) ?>"
+                      alt="<?= e($currentUser['name']) ?>"
+                      class="rounded-circle border object-fit-cover"
+                      style="width: 52px; height: 52px; border-color: var(--line) !important;">
+                    <span class="small text-muted">Current profile avatar</span>
+                  </div>
+                <?php endif; ?>
+                <input type="file" name="photo" id="seller-photo" class="form-control <?= !empty($sellerErrors['photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp">
+                <small class="text-muted">Display avatar shown on your navbar, seller profile, and public service cards.</small>
+                <?php if (!empty($sellerErrors['photo'])): ?>
+                  <div class="invalid-feedback d-block"><?= e($sellerErrors['photo']) ?></div>
+                <?php endif; ?>
               </div>
               <div class="col-md-6">
                 <label for="seller-id-photo" class="form-label">Student ID Document (Scanned/Photo, Max 2MB)</label>

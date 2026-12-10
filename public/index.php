@@ -257,6 +257,14 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
 
                 <div class="meta-footer">
                   <div class="meta-seller">
+                    <?php if (!empty($service['seller_photo']) && uploadExists($service['seller_photo'])): ?>
+                      <img
+                        src="<?= e(url($service['seller_photo'])) ?>"
+                        alt="<?= e($service['seller_name']) ?>"
+                        class="rounded-circle object-fit-cover flex-shrink-0"
+                        style="width: 22px; height: 22px; border: 1px solid var(--line);"
+                        loading="lazy">
+                    <?php endif; ?>
                     <?= renderIcon('verified', 'icon--sm text-ok') ?>
                     <span><?= e($service['seller_name']) ?></span>
                   </div>

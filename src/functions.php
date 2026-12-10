@@ -19,13 +19,27 @@ function e(?string $value): string
 }
 
 /**
- * Ensure active PHP session is initialized if headers not sent.
+ * Ensure active PHP session is initialized with hardened settings if headers not sent.
  */
 function ensureSessionStarted(): void
 {
-    if (session_status() !== PHP_SESSION_ACTIVE && !headers_sent()) {
-        session_start();
+    if (session_status() === PHP_SESSION_ACTIVE || headers_sent()) {
+        return;
     }
+
+    if (function_exists('initSession')) {
+        initSession();
+        return;
+    }
+
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_samesite', 'Lax');
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.gc_maxlifetime', (string)SESSION_LIFETIME);
+    if (COOKIE_SECURE) {
+        ini_set('session.cookie_secure', '1');
+    }
+    session_start();
 }
 
 /**

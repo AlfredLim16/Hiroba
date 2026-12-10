@@ -11,6 +11,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/upload.php';
 
 /**
  * Render the HTML document header and navigation bar.
@@ -29,6 +30,10 @@ function renderHeader(string $pageTitle = '', array $options = []): void
   $loggedIn = $currentUser !== null;
   $isSeller = isVerifiedSeller();
   $admin = isAdmin();
+  $sellerProfile = ($loggedIn && !$admin) ? getSellerProfile() : null;
+  $navAvatarPath = ($sellerProfile && !empty($sellerProfile['photo_path']) && uploadExists((string)$sellerProfile['photo_path']))
+    ? (string)$sellerProfile['photo_path']
+    : '';
   $includeChartJs = (bool)($options['chartjs'] ?? false);
   $activeNav = (string)($options['active_nav'] ?? $options['current_page'] ?? '');
   $flash = getFlash();
@@ -133,7 +138,13 @@ function renderHeader(string $pageTitle = '', array $options = []): void
                 <div class="dropdown">
                   <button class="btn btn-user-dropdown dropdown-toggle d-flex align-items-center gap-2 w-100 justify-content-between justify-content-lg-start" type="button" id="userMenuBtn" data-bs-toggle="dropdown" aria-expanded="false">
                     <span class="d-flex align-items-center gap-2">
-                      <span class="user-avatar-disc"><?= e(mb_substr((string)$currentUser['name'], 0, 1)) ?></span>
+                      <span class="user-avatar-disc overflow-hidden">
+                        <?php if ($navAvatarPath !== ''): ?>
+                          <img src="<?= e(url($navAvatarPath)) ?>" alt="<?= e($currentUser['name']) ?>" class="w-100 h-100 object-fit-cover">
+                        <?php else: ?>
+                          <?= e(mb_substr((string)$currentUser['name'], 0, 1)) ?>
+                        <?php endif; ?>
+                      </span>
                       <span class="user-display-name"><?= e($currentUser['name']) ?></span>
                     </span>
                   </button>

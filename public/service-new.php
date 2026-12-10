@@ -102,8 +102,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $resolvedCategoryId = $catResult['id'];
           }
 
-          // Generate unique slug
-          $baseSlug = slugify($title);
+          // Generate unique slug (max 90 chars to fit VARCHAR(90))
+          $baseSlug = substr(slugify($title), 0, 90);
           $slug = $baseSlug;
           $counter = 1;
           while (true) {
@@ -112,7 +112,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$chk->fetch()) {
               break;
             }
-            $slug = $baseSlug . '-' . $counter;
+            $suffix = '-' . $counter;
+            $slug = substr($baseSlug, 0, 90 - strlen($suffix)) . $suffix;
             $counter++;
           }
 

@@ -61,6 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $errors['details'] = 'Please describe the issue or policy violation in detail.';
     } elseif (mb_strlen($details) < 10) {
       $errors['details'] = 'Report details must be at least 10 characters.';
+    } elseif (mb_strlen($details) > 500) {
+      $errors['details'] = 'Report details cannot exceed 500 characters.';
     }
 
     if (empty($errors)) {
@@ -136,6 +138,7 @@ renderHeader('Report Service Listing — Hiroba', ['current_page' => 'plaza']);
               name="details" 
               id="report-details" 
               rows="4" 
+              maxlength="500"
               class="form-control <?= !empty($errors['details']) ? 'is-invalid' : '' ?>" 
               placeholder="Provide context, evidence, or specific concerns for administrators..." 
               required
