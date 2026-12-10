@@ -44,7 +44,7 @@
 
 Schema files: [`schema.sql`](schema.sql) (full local schema with routines/triggers), [`schema_deploy.sql`](schema_deploy.sql) (cloud deployment schema), [`seed.sql`](seed.sql) (initial admin & categories), [`Query.sql`](Query.sql) (application SQL reference), and [`ERD.pdf`](ERD.pdf).
 
-- **Core Tables**: `users`, `seller_profiles`, `categories`, `services`, `service_images`, `orders`, `order_messages`, `order_deliverables`, `order_status_history`, `reports`, `login_logs`, `audit_logs`, `uploaded_files`
+- **Core Tables**: `users`, `seller_profiles`, `categories`, `services`, `service_images`, `orders`, `order_messages`, `order_deliverables`, `order_status_history`, `reports`, `login_logs`, `audit_logs`, `uploaded_files`, `recovery_requests`
 - **SQL Views**:
   - `plaza_services` — active services joined with approved sellers, active categories, and primary images
   - `order_details` — full contract details with buyer and seller metadata
@@ -176,7 +176,8 @@ Hiroba/
 4. **Administer the Platform (Admin Flow)**:
    - Sign in with an administrator account to access **Admin Desk** (`admin.php`) for seller vetting, user directory lookup, community report moderation, category management, account unlock/password resets, analytics, and audit logs.
 5. **Account Recovery**:
-   - Students who forget their password or get locked out can email Hiroba Administration at `admin@hiroba.edu.ph` with their full name, registered university email, and Student ID. After verifying identity, an Administrator looks up the User ID in the **Users** tab and unlocks the account or issues a temporary password via **Account Recovery & Unlock** (`admin.php?tab=unlock`).
+   - Students who forget their password or get locked out can click **Request Account Recovery** on the Sign In page (`login.php`) to submit their full name, registered university email, optional Student ID, and issue notes directly to the Admin Desk.
+   - Requests appear in **Admin Desk → Account Recovery & Unlock** (`admin.php?tab=unlock`), where an Administrator can verify the matched User ID, click **Reset Password** to pre-fill the reset form, issue temporary credentials (which automatically resolves the pending request), or unlock a brute-force lockout.
 
 ---
 

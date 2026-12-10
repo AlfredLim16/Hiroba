@@ -12,13 +12,95 @@ require_once __DIR__ . '/../src/layout.php';
 requireGuest();
 
 $errorMessage = '';
+$recoveryError = '';
+$openRecoveryModal = false;
 $savedEmail = $_COOKIE['hiroba_saved_email'] ?? '';
 $emailInput = $savedEmail;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $submittedToken = (string)($_POST['csrf_token'] ?? '');
+  $formAction = trim((string)($_POST['form_action'] ?? 'login'));
+
   if (!verifyCsrfToken($submittedToken)) {
-    $errorMessage = 'Security validation failed (CSRF). Please refresh the page and try again.';
+    $msg = 'Security validation failed (CSRF). Please refresh the page and try again.';
+    if ($formAction === 'recovery_request') {
+      $recoveryError = $msg;
+      $openRecoveryModal = true;
+    } else {
+      $errorMessage = $msg;
+    }
+  } elseif ($formAction === 'recovery_request') {
+    $recName = trim((string)($_POST['rec_name'] ?? ''));
+    $recEmail = mb_strtolower(trim((string)($_POST['rec_email'] ?? '')));
+    $recStudentId = trim((string)($_POST['rec_student_id'] ?? ''));
+    $recReason = trim((string)($_POST['rec_reason'] ?? ''));
+
+    if (mb_strlen($recName) < 2 || mb_strlen($recName) > 80) {
+      $recoveryError = 'Please enter your full name (2 to 80 characters).';
+      $openRecoveryModal = true;
+    } elseif (!filter_var($recEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($recEmail) > 190) {
+      $recoveryError = 'Please enter a valid registered university email address.';
+      $openRecoveryModal = true;
+    } elseif (mb_strlen($recStudentId) > 30) {
+      $recoveryError = 'Student ID cannot exceed 30 characters.';
+      $openRecoveryModal = true;
+    } elseif (mb_strlen($recReason) < 5 || mb_strlen($recReason) > 500) {
+      $recoveryError = 'Please describe your recovery issue (5 to 500 characters).';
+      $openRecoveryModal = true;
+    } else {
+      try {
+        $pdo = getDbConnection();
+        $pdo->exec('
+          CREATE TABLE IF NOT EXISTS recovery_requests (
+            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            user_id INT NULL,
+            full_name VARCHAR(80) NOT NULL,
+            email VARCHAR(190) NOT NULL,
+            student_id VARCHAR(30) NULL,
+            reason VARCHAR(500) NOT NULL,
+            status ENUM(\'pending\', \'resolved\', \'dismissed\') NOT NULL DEFAULT \'pending\',
+            resolved_by INT NULL,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (resolved_by) REFERENCES users(id)
+          )
+        ');
+
+        // Silently match non-admin user without leaking account existence
+        $uStmt = $pdo->prepare('SELECT id FROM users WHERE email = :email AND is_admin = 0 LIMIT 1');
+        $uStmt->execute([':email' => $recEmail]);
+        $matchedUserId = $uStmt->fetchColumn();
+        $linkedUserId = $matchedUserId !== false ? (int)$matchedUserId : null;
+
+        // Avoid duplicate pending spam from the same email within 10 minutes
+        $dupStmt = $pdo->prepare('
+          SELECT id FROM recovery_requests
+          WHERE email = :email AND status = \'pending\' AND created_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE)
+          LIMIT 1
+        ');
+        $dupStmt->execute([':email' => $recEmail]);
+
+        if (!$dupStmt->fetch()) {
+          $ins = $pdo->prepare('
+            INSERT INTO recovery_requests (user_id, full_name, email, student_id, reason, status, created_at)
+            VALUES (:user_id, :full_name, :email, :student_id, :reason, \'pending\', NOW())
+          ');
+          $ins->bindValue(':user_id', $linkedUserId, $linkedUserId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+          $ins->bindValue(':full_name', $recName, PDO::PARAM_STR);
+          $ins->bindValue(':email', $recEmail, PDO::PARAM_STR);
+          $ins->bindValue(':student_id', $recStudentId !== '' ? $recStudentId : null, $recStudentId !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+          $ins->bindValue(':reason', $recReason, PDO::PARAM_STR);
+          $ins->execute();
+        }
+
+        setFlash('success', 'Your account recovery request has been sent to the Hiroba Admin Desk for verification.');
+        redirect('login.php');
+      } catch (PDOException $e) {
+        $recoveryError = 'Unable to submit your recovery request right now. Please try again shortly.';
+        $openRecoveryModal = true;
+      }
+    }
   } else {
     $emailInput = trim((string)($_POST['email'] ?? ''));
     $passwordInput = (string)($_POST['password'] ?? '');
@@ -149,15 +231,76 @@ renderHeader('Sign In', ['current_page' => 'login']);
         <!-- Recovery Help Section -->
         <div class="mt-4 pt-3 border-top text-center">
           <small class="text-muted d-block mb-2">
-            Forgot your password? Contact Hiroba Administration at
-            <a href="mailto:admin@hiroba.edu.ph?subject=Hiroba%20Account%20Recovery%20Request" class="text-decoration-underline" style="color: var(--accent);">admin@hiroba.edu.ph</a>
-            with your full name, registered university email, and Student ID for identity verification and password reset.
+            Forgot your password or locked out?
+            <button
+              type="button"
+              class="btn btn-link p-0 align-baseline small text-decoration-underline border-0"
+              style="color: var(--accent);"
+              data-bs-toggle="modal"
+              data-bs-target="#recoveryRequestModal">
+              Request Account Recovery
+            </button>
           </small>
           <p class="small text-muted mb-0">
             Do not have an account? <a href="<?= e(url('register.php')) ?>" class="text-decoration-none" style="color: var(--accent); font-weight: 400;">Join Plaza here</a>.
           </p>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Account Recovery Request Modal -->
+<div class="modal fade" id="recoveryRequestModal" tabindex="-1" aria-labelledby="recoveryRequestModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink);">
+      <div class="modal-header border-bottom" style="border-color: var(--line) !important;">
+        <div>
+          <span class="eyebrow d-block mb-1">Admin Desk Support</span>
+          <h2 class="modal-title h4 mb-0" id="recoveryRequestModalLabel">Request Account Recovery</h2>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="<?= e(url('login.php')) ?>" method="POST" id="recovery-request-form" novalidate>
+        <?= csrfField() ?>
+        <input type="hidden" name="form_action" value="recovery_request">
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">
+            Submit your details below. Your request will go directly to the Hiroba Admin Desk for identity verification and password reset or account unlock.
+          </p>
+
+          <?php if ($recoveryError !== ''): ?>
+            <div class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert" style="background-color: var(--danger-soft); border-color: transparent; color: var(--danger); font-size: 0.85rem;">
+              <?= renderIcon('alert', 'icon flex-shrink-0') ?>
+              <div><?= e($recoveryError) ?></div>
+            </div>
+          <?php endif; ?>
+
+          <div class="mb-3">
+            <label for="rec-name" class="form-label">Full Name</label>
+            <input type="text" name="rec_name" id="rec-name" class="form-control" placeholder="e.g., Juan Dela Cruz" value="<?= e((string)($_POST['rec_name'] ?? '')) ?>" maxlength="80" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="rec-email" class="form-label">Registered University Email</label>
+            <input type="email" name="rec_email" id="rec-email" class="form-control" placeholder="e.g., student@campus.edu.ph" value="<?= e((string)($_POST['rec_email'] ?? $emailInput)) ?>" maxlength="190" required>
+          </div>
+
+          <div class="mb-3">
+            <label for="rec-student-id" class="form-label">Student ID <span class="text-muted">(Optional)</span></label>
+            <input type="text" name="rec_student_id" id="rec-student-id" class="form-control font-monospace" placeholder="e.g., 2023-01452" value="<?= e((string)($_POST['rec_student_id'] ?? '')) ?>" maxlength="30">
+          </div>
+
+          <div class="mb-1">
+            <label for="rec-reason" class="form-label">Issue & Verification Notes</label>
+            <textarea name="rec_reason" id="rec-reason" class="form-control" rows="3" maxlength="500" placeholder="e.g., Forgot my password / Account locked after failed logins..." required><?= e((string)($_POST['rec_reason'] ?? '')) ?></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-top" style="border-color: var(--line) !important;">
+          <button type="button" class="btn-tactile btn-outline" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" id="recovery-submit-btn" class="btn-tactile btn-accent" disabled>Submit Request</button>
+        </div>
+      </form>
     </div>
   </div>
 </div>
@@ -222,6 +365,34 @@ renderHeader('Sign In', ['current_page' => 'login']);
       setTimeout(updateSubmitState, 150);
       setTimeout(updateSubmitState, 500);
     }
+
+    // Recovery Request Modal: Auto-disable submit button until required fields are filled
+    const recName = document.getElementById('rec-name');
+    const recEmail = document.getElementById('rec-email');
+    const recReason = document.getElementById('rec-reason');
+    const recSubmit = document.getElementById('recovery-submit-btn');
+
+    if (recName && recEmail && recReason && recSubmit) {
+      const updateRecoveryBtn = () => {
+        const ready =
+          recName.value.trim().length >= 2 &&
+          recEmail.value.trim() !== '' &&
+          recReason.value.trim().length >= 5;
+        recSubmit.disabled = !ready;
+      };
+      [recName, recEmail, recReason].forEach(el => {
+        el.addEventListener('input', updateRecoveryBtn);
+        el.addEventListener('change', updateRecoveryBtn);
+      });
+      updateRecoveryBtn();
+    }
+
+    <?php if ($openRecoveryModal): ?>
+      const recModalEl = document.getElementById('recoveryRequestModal');
+      if (recModalEl && typeof bootstrap !== 'undefined') {
+        new bootstrap.Modal(recModalEl).show();
+      }
+    <?php endif; ?>
   });
 </script>
 

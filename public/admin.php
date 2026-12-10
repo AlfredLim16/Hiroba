@@ -241,6 +241,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           ':id' => $targetUserId
         ]);
 
+        // Auto-resolve any pending recovery requests for this student
+        try {
+          $resRec = $db->prepare('
+            UPDATE recovery_requests
+            SET status = \'resolved\', resolved_by = :admin_id, updated_at = NOW()
+            WHERE user_id = :user_id AND status = \'pending\'
+          ');
+          $resRec->execute([':admin_id' => $adminId, ':user_id' => $targetUserId]);
+        } catch (PDOException $e) {
+          // Table may not exist yet if no recovery requests were submitted
+        }
+
         $audit = $db->prepare('
           INSERT INTO audit_logs (entity_type, entity_id, actor_id, action, details, ip_address)
           VALUES (\'users\', :id, :actor_id, \'admin_password_reset\', \'Hiroba administrator issued new temporary credentials.\', :ip)
@@ -253,6 +265,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       });
 
       setFlash('success', 'Password for ' . $targetUser['name'] . ' (' . $targetUser['email'] . ') has been reset successfully.');
+      redirect('admin.php?tab=unlock');
+    }
+
+    // Action F2: Resolve or Dismiss Student Recovery Request
+    elseif ($action === 'resolve_recovery_request') {
+      $requestId = max(0, (int)($_POST['request_id'] ?? 0));
+      $resolution = (string)($_POST['resolution'] ?? 'dismissed');
+      if (!in_array($resolution, ['resolved', 'dismissed'], true)) {
+        $resolution = 'dismissed';
+      }
+
+      if ($requestId <= 0) {
+        setFlash('danger', 'Invalid recovery request selected.');
+        redirect('admin.php?tab=unlock');
+      }
+
+      dbTransaction(function (PDO $db) use ($requestId, $resolution, $adminId) {
+        $upd = $db->prepare('
+          UPDATE recovery_requests
+          SET status = :status, resolved_by = :admin_id, updated_at = NOW()
+          WHERE id = :id
+        ');
+        $upd->execute([
+          ':status' => $resolution,
+          ':admin_id' => $adminId,
+          ':id' => $requestId
+        ]);
+
+        $audit = $db->prepare('
+          INSERT INTO audit_logs (entity_type, entity_id, actor_id, action, details, ip_address)
+          VALUES (\'recovery_requests\', :id, :actor_id, :action, :details, :ip)
+        ');
+        $audit->execute([
+          ':id' => $requestId,
+          ':actor_id' => $adminId,
+          ':action' => 'recovery_' . $resolution,
+          ':details' => 'Administrator marked student account recovery request as ' . $resolution . '.',
+          ':ip' => getClientIp()
+        ]);
+      });
+
+      setFlash('success', 'Recovery request #' . $requestId . ' marked as ' . $resolution . '.');
       redirect('admin.php?tab=unlock');
     }
 
@@ -516,8 +570,9 @@ if ($activeTab === 'categories') {
   $allCategories = $catListStmt->fetchAll();
 }
 
-// Locked Accounts Queue
+// Locked Accounts & Pending Recovery Requests Queue
 $lockedUsers = [];
+$pendingRecoveryRequests = [];
 if ($activeTab === 'unlock') {
   $lockedStmt = $pdo->query('
     SELECT id, name, email, failed_attempts, locked_until, updated_at
@@ -526,6 +581,36 @@ if ($activeTab === 'unlock') {
     ORDER BY locked_until DESC, failed_attempts DESC
   ');
   $lockedUsers = $lockedStmt->fetchAll();
+
+  try {
+    $pdo->exec('
+      CREATE TABLE IF NOT EXISTS recovery_requests (
+        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NULL,
+        full_name VARCHAR(80) NOT NULL,
+        email VARCHAR(190) NOT NULL,
+        student_id VARCHAR(30) NULL,
+        reason VARCHAR(500) NOT NULL,
+        status ENUM(\'pending\', \'resolved\', \'dismissed\') NOT NULL DEFAULT \'pending\',
+        resolved_by INT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id),
+        FOREIGN KEY (resolved_by) REFERENCES users(id)
+      )
+    ');
+    $recStmt = $pdo->query('
+      SELECT r.id, r.user_id, r.full_name, r.email, r.student_id, r.reason, r.created_at,
+             u.name AS matched_user_name
+      FROM recovery_requests r
+      LEFT JOIN users u ON r.user_id = u.id
+      WHERE r.status = \'pending\'
+      ORDER BY r.created_at ASC
+    ');
+    $pendingRecoveryRequests = $recStmt->fetchAll();
+  } catch (PDOException $e) {
+    $pendingRecoveryRequests = [];
+  }
 }
 
 // Analytics and Metrics
@@ -993,8 +1078,88 @@ renderHeader('Admin Desk — Hiroba', [
   <!-- TAB 3: Account Recovery & Lockout Reset -->
   <?php elseif ($activeTab === 'unlock'): ?>
     <section>
+      <!-- Student Recovery Requests Queue -->
       <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="h3 mb-0">Locked Student Accounts & Recovery</h2>
+        <h2 class="h3 mb-0">Student Recovery Requests</h2>
+        <span class="badge bg-secondary-subtle text-muted font-monospace"><?= count($pendingRecoveryRequests) ?> Pending</span>
+      </div>
+
+      <?php if (empty($pendingRecoveryRequests)): ?>
+        <div class="empty-state mb-5">
+          <div class="empty-state__icon-wrap">
+            <?= renderIcon('check', 'icon--xl') ?>
+          </div>
+          <h3 class="empty-state__title">No Pending Recovery Requests</h3>
+          <p class="empty-state__text">Students who submit a recovery request from the Sign In page will appear here.</p>
+        </div>
+      <?php else: ?>
+        <div class="table-responsive mb-5">
+          <table class="table align-middle" style="border: 1px solid var(--line);">
+            <thead style="background-color: var(--surface); font-size: 0.82rem; color: var(--ink-2);">
+              <tr>
+                <th>Requester</th>
+                <th>Account Match</th>
+                <th>Student ID</th>
+                <th>Issue / Notes</th>
+                <th>Submitted</th>
+                <th class="text-end">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <?php foreach ($pendingRecoveryRequests as $rr): ?>
+                <tr>
+                  <td>
+                    <strong><?= e($rr['full_name']) ?></strong>
+                    <div class="small text-muted font-monospace"><?= e($rr['email']) ?></div>
+                  </td>
+                  <td>
+                    <?php if (!empty($rr['user_id'])): ?>
+                      <span class="badge bg-success-subtle text-success font-monospace">User #<?= (int)$rr['user_id'] ?></span>
+                      <?php if (!empty($rr['matched_user_name'])): ?>
+                        <div class="small text-muted"><?= e($rr['matched_user_name']) ?></div>
+                      <?php endif; ?>
+                    <?php else: ?>
+                      <span class="badge bg-warning-subtle text-warning-emphasis font-monospace">Unmatched Email</span>
+                    <?php endif; ?>
+                  </td>
+                  <td class="font-monospace small"><?= !empty($rr['student_id']) ? e($rr['student_id']) : '—' ?></td>
+                  <td class="small" style="max-width: 240px;"><?= e($rr['reason']) ?></td>
+                  <td class="small text-muted font-monospace"><?= e(formatDate($rr['created_at'], 'M d, Y h:i A')) ?></td>
+                  <td class="text-end" style="white-space: nowrap;">
+                    <?php if (!empty($rr['user_id'])): ?>
+                      <button
+                        type="button"
+                        class="btn-tactile btn-accent btn-sm me-1 fill-reset-btn"
+                        data-user-id="<?= (int)$rr['user_id'] ?>">
+                        Reset Password
+                      </button>
+                    <?php endif; ?>
+
+                    <form action="<?= e(url('admin.php?tab=unlock')) ?>" method="POST" class="d-inline">
+                      <?= csrfField() ?>
+                      <input type="hidden" name="admin_action" value="resolve_recovery_request">
+                      <input type="hidden" name="request_id" value="<?= (int)$rr['id'] ?>">
+                      <input type="hidden" name="resolution" value="resolved">
+                      <button type="submit" class="btn-tactile btn-outline btn-sm me-1">Resolve</button>
+                    </form>
+
+                    <form action="<?= e(url('admin.php?tab=unlock')) ?>" method="POST" class="d-inline">
+                      <?= csrfField() ?>
+                      <input type="hidden" name="admin_action" value="resolve_recovery_request">
+                      <input type="hidden" name="request_id" value="<?= (int)$rr['id'] ?>">
+                      <input type="hidden" name="resolution" value="dismissed">
+                      <button type="submit" class="btn-tactile btn-outline btn-sm text-muted">Dismiss</button>
+                    </form>
+                  </td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php endif; ?>
+
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h2 class="h3 mb-0">Locked Student Accounts</h2>
         <span class="badge bg-secondary-subtle text-muted font-monospace"><?= count($lockedUsers) ?> Records</span>
       </div>
 
@@ -1047,7 +1212,7 @@ renderHeader('Admin Desk — Hiroba', [
       <?php endif; ?>
 
       <!-- Password Reset Form for Direct Verification -->
-      <div class="card p-4 shadow-sm" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-width: 600px;">
+      <div id="direct-password-reset-card" class="card p-4 shadow-sm" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-width: 600px;">
         <h3 class="h4 mb-2">Direct Administrator Password Reset</h3>
         <p class="small text-muted mb-3">Reset a student's password after verifying their enrollment credentials.</p>
         <form action="<?= e(url('admin.php?tab=unlock')) ?>" method="POST">
@@ -1067,6 +1232,24 @@ renderHeader('Admin Desk — Hiroba', [
           <button type="submit" class="btn-tactile btn-accent btn-sm">Issue Password Reset</button>
         </form>
       </div>
+
+      <script>
+        document.addEventListener('DOMContentLoaded', function() {
+          const userIdInput = document.getElementById('target-user-id');
+          const pwdInput = document.getElementById('temp-pwd');
+          const resetCard = document.getElementById('direct-password-reset-card');
+          document.querySelectorAll('.fill-reset-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+              const uid = this.getAttribute('data-user-id');
+              if (userIdInput && uid) {
+                userIdInput.value = uid;
+                if (resetCard) resetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (pwdInput) setTimeout(() => pwdInput.focus(), 350);
+              }
+            });
+          });
+        });
+      </script>
     </section>
 
   <!-- TAB 4: Analytics and Metrics -->
