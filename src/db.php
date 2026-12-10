@@ -34,6 +34,8 @@ function getDbConnection(): PDO
 
     try {
         $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+        // Align MySQL session timezone with PHP (Asia/Manila, UTC+8) so NOW() and CURRENT_TIMESTAMP use Philippine Time
+        $pdo->exec("SET time_zone = '+08:00'");
         return $pdo;
     } catch (PDOException $e) {
         error_log('Database Connection Error: ' . $e->getMessage());
