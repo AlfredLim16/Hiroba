@@ -233,16 +233,28 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label for="acc-curr-pwd" class="form-label">Current Password</label>
-              <input type="password" name="current_password" id="acc-curr-pwd" class="form-control <?= !empty($accountErrors['current_password']) ? 'is-invalid' : '' ?>" placeholder="Leave blank to keep unchanged">
+              <div class="position-relative">
+                <input type="password" name="current_password" id="acc-curr-pwd" class="form-control <?= !empty($accountErrors['current_password']) ? 'is-invalid' : '' ?>" placeholder="Leave blank to keep unchanged" style="padding-right: 45px !important;">
+                <button type="button" class="btn position-absolute top-50 translate-middle-y text-muted border-0 shadow-none d-flex align-items-center justify-content-center js-toggle-password" data-target="acc-curr-pwd" style="right: 10px; z-index: 5; padding: 0; width: 32px; height: 32px;" aria-label="Toggle password visibility">
+                  <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                  <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+              </div>
               <?php if (!empty($accountErrors['current_password'])): ?>
-                <div class="invalid-feedback"><?= e($accountErrors['current_password']) ?></div>
+                <div class="invalid-feedback d-block"><?= e($accountErrors['current_password']) ?></div>
               <?php endif; ?>
             </div>
             <div class="col-md-6">
               <label for="acc-new-pwd" class="form-label">New Password (Min. 8 chars)</label>
-              <input type="password" name="new_password" id="acc-new-pwd" class="form-control <?= !empty($accountErrors['new_password']) ? 'is-invalid' : '' ?>" placeholder="Enter new strong password">
+              <div class="position-relative">
+                <input type="password" name="new_password" id="acc-new-pwd" class="form-control <?= !empty($accountErrors['new_password']) ? 'is-invalid' : '' ?>" placeholder="Enter new strong password" style="padding-right: 45px !important;">
+                <button type="button" class="btn position-absolute top-50 translate-middle-y text-muted border-0 shadow-none d-flex align-items-center justify-content-center js-toggle-password" data-target="acc-new-pwd" style="right: 10px; z-index: 5; padding: 0; width: 32px; height: 32px;" aria-label="Toggle password visibility">
+                  <svg class="eye-closed" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
+                  <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                </button>
+              </div>
               <?php if (!empty($accountErrors['new_password'])): ?>
-                <div class="invalid-feedback"><?= e($accountErrors['new_password']) ?></div>
+                <div class="invalid-feedback d-block"><?= e($accountErrors['new_password']) ?></div>
               <?php endif; ?>
             </div>
           </div>
@@ -327,18 +339,18 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
 
             <div class="row g-3 mb-4">
               <div class="col-md-6">
+                <?php $hasAvatar = !empty($sellerProfile['photo_path']) && uploadExists($sellerProfile['photo_path']); ?>
                 <label for="seller-photo" class="form-label">Profile Avatar (Max 2MB)</label>
-                <?php if (!empty($sellerProfile['photo_path']) && uploadExists($sellerProfile['photo_path'])): ?>
-                  <div class="d-flex align-items-center gap-3 mb-2">
-                    <img
-                      src="<?= e(url($sellerProfile['photo_path'])) ?>"
-                      alt="<?= e($currentUser['name']) ?>"
-                      class="rounded-circle border object-fit-cover"
-                      style="width: 52px; height: 52px; border-color: var(--line) !important;">
-                    <span class="small text-muted">Current profile avatar</span>
-                  </div>
-                <?php endif; ?>
-                <input type="file" name="photo" id="seller-photo" class="form-control <?= !empty($sellerErrors['photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp">
+                <div id="avatar-preview-wrap" class="d-flex align-items-center gap-3 mb-2 <?= $hasAvatar ? '' : 'd-none' ?>">
+                  <img
+                    id="avatar-preview-img"
+                    src="<?= $hasAvatar ? e(url($sellerProfile['photo_path'])) : '' ?>"
+                    alt="<?= e($currentUser['name']) ?>"
+                    class="rounded-circle border object-fit-cover"
+                    style="width: 52px; height: 52px; border-color: var(--line) !important;">
+                  <span class="small text-muted">Profile avatar preview</span>
+                </div>
+                <input type="file" name="photo" id="seller-photo" class="form-control <?= !empty($sellerErrors['photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp" data-preview-target="avatar-preview-img" data-preview-wrap="avatar-preview-wrap">
                 <small class="text-muted">Display avatar shown on your navbar, seller profile, and public service cards.</small>
                 <?php if (!empty($sellerErrors['photo'])): ?>
                   <div class="invalid-feedback d-block"><?= e($sellerErrors['photo']) ?></div>
@@ -346,7 +358,10 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
               </div>
               <div class="col-md-6">
                 <label for="seller-id-photo" class="form-label">Student ID Document (Scanned/Photo, Max 2MB)</label>
-                <input type="file" name="id_photo" id="seller-id-photo" class="form-control <?= !empty($sellerErrors['id_photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp">
+                <div id="id-preview-wrap" class="mb-2 d-none">
+                  <img id="id-preview-img" src="" alt="Student ID preview" class="rounded border object-fit-cover" style="max-height: 72px; border-color: var(--line) !important;">
+                </div>
+                <input type="file" name="id_photo" id="seller-id-photo" class="form-control <?= !empty($sellerErrors['id_photo']) ? 'is-invalid' : '' ?>" accept="image/jpeg,image/png,image/webp" data-preview-target="id-preview-img" data-preview-wrap="id-preview-wrap">
                 <small class="text-muted">All uploaded ID photos have EXIF GPS and camera metadata stripped automatically.</small>
                 <?php if (!empty($sellerErrors['id_photo'])): ?>
                   <div class="invalid-feedback d-block"><?= e($sellerErrors['id_photo']) ?></div>

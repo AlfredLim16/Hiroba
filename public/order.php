@@ -59,7 +59,7 @@ if (!$order) {
   redirect('dashboard.php');
 }
 
-// Fetch Initial Brief from order_messages
+// Fetch Initial Brief and Revision Notes from order_messages
 $briefStmt = $pdo->prepare('
   SELECT content 
   FROM order_messages 
@@ -71,6 +71,17 @@ $briefStmt->bindValue(':order_id', $orderId, PDO::PARAM_INT);
 $briefStmt->execute();
 $order['initial_brief'] = (string)($briefStmt->fetchColumn() ?: 'No brief recorded.');
 
+$revNotesStmt = $pdo->prepare('
+  SELECT m.id, m.content, m.created_at, u.name AS sender_name
+  FROM order_messages m
+  JOIN users u ON m.sender_id = u.id
+  WHERE m.order_id = :order_id AND m.message_type = \'revision_note\'
+  ORDER BY m.created_at DESC
+');
+$revNotesStmt->bindValue(':order_id', $orderId, PDO::PARAM_INT);
+$revNotesStmt->execute();
+$revisionNotes = $revNotesStmt->fetchAll();
+
 $isBuyer = ($userId === (int)$order['buyer_id']);
 $isSeller = ($userId === (int)$order['seller_id']);
 
@@ -78,6 +89,18 @@ if (!$isBuyer && !$isSeller && !$isUserAdmin) {
   http_response_code(404);
   setFlash('danger', 'Order record not found.');
   redirect('dashboard.php');
+}
+
+// Lightweight AJAX status polling endpoint for real-time order updates
+if (isset($_GET['ajax']) && $_GET['ajax'] === 'status') {
+  header('Content-Type: application/json; charset=UTF-8');
+  header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+  echo json_encode([
+    'status' => (string)$order['status'],
+    'revision_count' => (int)$order['revision_count'],
+    'updated_at' => (string)$order['updated_at'],
+  ]);
+  exit;
 }
 
 $orderError = '';
@@ -286,6 +309,29 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
         <p class="body-text mb-0" style="white-space: pre-line; line-height: 1.65;">
           <?= e($order['initial_brief']) ?>
         </p>
+
+        <?php if (!empty($revisionNotes)): ?>
+          <div class="mt-4 pt-3 border-top" style="border-color: var(--line) !important;">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h4 class="h5 mb-0 d-flex align-items-center gap-2" style="color: var(--warn);">
+                <?= renderIcon('alert', 'icon--sm') ?>
+                <span>Revision Instructions</span>
+              </h4>
+              <span class="badge bg-warning-subtle text-warning-emphasis font-monospace"><?= count($revisionNotes) ?> Request(s)</span>
+            </div>
+            <div class="d-flex flex-column gap-2">
+              <?php foreach ($revisionNotes as $idx => $rn): ?>
+                <div class="p-3 rounded border" style="background-color: var(--warn-soft); border-color: var(--line) !important;">
+                  <div class="d-flex align-items-center justify-content-between small text-muted mb-1">
+                    <strong><?= e($rn['sender_name']) ?></strong>
+                    <span class="font-monospace"><?= e(formatDate($rn['created_at'], 'M d, Y h:i A')) ?></span>
+                  </div>
+                  <div class="body-text small mb-0" style="white-space: pre-line;"><?= e($rn['content']) ?></div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </div>
+        <?php endif; ?>
       </section>
 
       <!-- Deliverables Section -->
@@ -499,6 +545,58 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
     </div>
   </div>
 </div>
+
+<?php if ($order['status'] !== 'completed' && $order['status'] !== 'cancelled'): ?>
+  <script>
+    (function() {
+      const pollUrl = <?= json_encode(url('order.php?id=' . $orderId . '&ajax=status')) ?>;
+      const initialStatus = <?= json_encode((string)$order['status']) ?>;
+      const initialRevisions = <?= (int)$order['revision_count'] ?>;
+      const initialUpdatedAt = <?= json_encode((string)$order['updated_at']) ?>;
+      let notified = false;
+
+      const isUserTyping = () => {
+        const el = document.activeElement;
+        return el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT');
+      };
+
+      const showUpdateBanner = () => {
+        if (document.getElementById('order-live-update-banner')) return;
+        const banner = document.createElement('div');
+        banner.id = 'order-live-update-banner';
+        banner.className = 'alert alert-info d-flex align-items-center justify-content-between gap-2 mb-4';
+        banner.style.cssText = 'background-color: var(--surface-raised); border: 1px solid var(--accent); border-radius: var(--radius);';
+        banner.innerHTML =
+          '<span class="small">This order was just updated by the other party.</span>' +
+          '<button type="button" class="btn-tactile btn-accent btn-sm" onclick="window.location.reload()">Reload Now</button>';
+        const container = document.querySelector('.container.py-4');
+        if (container) container.prepend(banner);
+      };
+
+      setInterval(() => {
+        if (notified || document.visibilityState !== 'visible') return;
+        fetch(pollUrl, { credentials: 'same-origin', cache: 'no-store' })
+          .then(res => (res.ok ? res.json() : null))
+          .then(data => {
+            if (!data) return;
+            const changed =
+              data.status !== initialStatus ||
+              Number(data.revision_count) !== initialRevisions ||
+              data.updated_at !== initialUpdatedAt;
+            if (!changed) return;
+
+            notified = true;
+            if (isUserTyping()) {
+              showUpdateBanner();
+            } else {
+              window.location.reload();
+            }
+          })
+          .catch(() => {});
+      }, 10000);
+    })();
+  </script>
+<?php endif; ?>
 
 <?php
 renderFooter();

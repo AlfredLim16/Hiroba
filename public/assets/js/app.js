@@ -24,6 +24,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // 7. Prevent double-submit & show loading feedback on POST forms
   initFormSubmitLoading();
+
+  // 8. Global password visibility toggles (.js-toggle-password)
+  initPasswordToggles();
+
+  // 9. Instant client-side image upload previews
+  initImageUploadPreviews();
 });
 
 // Reads the current theme and sets up all theme toggle buttons
@@ -233,5 +239,62 @@ function initFormSubmitLoading() {
           '<span>Processing...</span>';
       }, 0);
     }
+  });
+}
+
+// Reusable show/hide password toggle for buttons with .js-toggle-password[data-target]
+function initPasswordToggles() {
+  document.querySelectorAll('.js-toggle-password').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const targetId = this.getAttribute('data-target');
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+
+      const isPwd = input.getAttribute('type') === 'password';
+      input.setAttribute('type', isPwd ? 'text' : 'password');
+
+      const eyeOpen = this.querySelector('.eye-open');
+      const eyeClosed = this.querySelector('.eye-closed');
+      if (eyeOpen && eyeClosed) {
+        eyeOpen.style.display = isPwd ? 'block' : 'none';
+        eyeClosed.style.display = isPwd ? 'none' : 'block';
+      }
+    });
+  });
+}
+
+// Instant thumbnail preview for image file inputs before form submission
+function initImageUploadPreviews() {
+  document.querySelectorAll('input[type="file"][data-preview-target]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      const targetId = this.getAttribute('data-preview-target');
+      const img = targetId ? document.getElementById(targetId) : null;
+      const wrapId = this.getAttribute('data-preview-wrap');
+      const wrap = wrapId ? document.getElementById(wrapId) : null;
+      if (!img) return;
+
+      const file = this.files && this.files[0];
+      if (!file || !file.type.startsWith('image/')) {
+        if (wrap && !img.dataset.originalSrc) {
+          wrap.classList.add('d-none');
+        } else if (img.dataset.originalSrc) {
+          img.src = img.dataset.originalSrc;
+        }
+        return;
+      }
+
+      if (!img.dataset.originalSrc && img.getAttribute('src')) {
+        img.dataset.originalSrc = img.getAttribute('src');
+      }
+      if (img.dataset.objectUrl) {
+        URL.revokeObjectURL(img.dataset.objectUrl);
+      }
+      const objectUrl = URL.createObjectURL(file);
+      img.dataset.objectUrl = objectUrl;
+      img.src = objectUrl;
+      if (wrap) {
+        wrap.classList.remove('d-none');
+      }
+    });
   });
 }

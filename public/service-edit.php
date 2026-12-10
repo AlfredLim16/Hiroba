@@ -277,7 +277,10 @@ renderHeader('Edit Service — Hiroba', ['current_page' => 'plaza']);
 
           <div class="mb-4">
             <label for="cover-image" class="form-label">Replace Showcase Image (Optional, Max 2MB)</label>
-            <input type="file" name="cover_image" id="cover-image" class="form-control" accept="image/jpeg,image/png,image/webp">
+            <div id="cover-preview-wrap" class="mb-2 d-none">
+              <img id="cover-preview-img" src="" alt="New cover preview" class="rounded border object-fit-cover" style="max-height: 160px; max-width: 100%; border-color: var(--line) !important;">
+            </div>
+            <input type="file" name="cover_image" id="cover-image" class="form-control" accept="image/jpeg,image/png,image/webp" data-preview-target="cover-preview-img" data-preview-wrap="cover-preview-wrap">
           </div>
 
           <div class="d-flex align-items-center justify-content-between pt-3 border-top">

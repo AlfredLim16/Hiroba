@@ -142,9 +142,9 @@ renderHeader('Student Services Plaza', ['current_page' => 'plaza']);
 
   <!-- Search and Category Filter Section -->
   <section class="mb-4" aria-label="Plaza Search and Filters">
-    <form action="<?= e(url('index.php')) ?>" method="GET" class="row g-2 mb-3 align-items-center">
+    <form action="<?= e(url('index.php')) ?>" method="GET" id="plaza-search-form" class="row g-2 mb-3 align-items-center">
       <?php if ($categoryId > 0): ?>
-        <input type="hidden" name="category" value="<?= $categoryId ?>">
+        <input type="hidden" name="category" id="plaza-category-input" value="<?= $categoryId ?>">
       <?php endif; ?>
       <div class="col-12 col-md-9 col-lg-10">
         <div class="search-box">
@@ -152,6 +152,7 @@ renderHeader('Student Services Plaza', ['current_page' => 'plaza']);
           <input
             type="search"
             name="q"
+            id="plaza-search-input"
             class="search-box__input"
             placeholder="Search by skill, deliverable title, or description..."
             value="<?= e($searchKeyword) ?>"
@@ -373,10 +374,124 @@ renderHeader('Student Services Plaza', ['current_page' => 'plaza']);
     setTimeout(updateButtons, 100);
   }
 
+  // --- AJAX Live Search, Category Filter & Pagination (No Full Page Reload) ---
+  function initPlazaAjax() {
+    const form = document.getElementById('plaza-search-form');
+    const searchInput = document.getElementById('plaza-search-input');
+    const mainContent = document.getElementById('plaza-main-content');
+    const categoryNav = document.getElementById('categoryNav');
+    if (!form || !searchInput || !mainContent || !categoryNav) return;
+
+    let activeController = null;
+    let debounceTimer = null;
+
+    const loadPlazaUrl = (targetUrl, pushState = true, scrollTop = false) => {
+      if (activeController) activeController.abort();
+      activeController = new AbortController();
+
+      mainContent.style.opacity = '0.55';
+      mainContent.style.transition = 'opacity 150ms ease';
+
+      fetch(targetUrl, {
+        credentials: 'same-origin',
+        signal: activeController.signal
+      })
+        .then(res => (res.ok ? res.text() : Promise.reject(new Error('Request failed'))))
+        .then(html => {
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const nextMain = doc.getElementById('plaza-main-content');
+          const nextNav = doc.getElementById('categoryNav');
+          const nextForm = doc.getElementById('plaza-search-form');
+
+          if (nextMain) {
+            mainContent.innerHTML = nextMain.innerHTML;
+          }
+          if (nextNav) {
+            const savedScroll = categoryNav.scrollLeft;
+            categoryNav.innerHTML = nextNav.innerHTML;
+            categoryNav.scrollLeft = savedScroll;
+          }
+          if (nextForm) {
+            const existingHidden = form.querySelector('input[name="category"]');
+            const nextHidden = nextForm.querySelector('input[name="category"]');
+            if (nextHidden && existingHidden) {
+              existingHidden.value = nextHidden.value;
+            } else if (nextHidden && !existingHidden) {
+              form.prepend(nextHidden.cloneNode(true));
+            } else if (!nextHidden && existingHidden) {
+              existingHidden.remove();
+            }
+          }
+
+          if (pushState) {
+            window.history.pushState({}, '', targetUrl);
+          }
+          if (scrollTop) {
+            mainContent.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        })
+        .catch(err => {
+          if (err.name !== 'AbortError') {
+            window.location.href = targetUrl;
+          }
+        })
+        .finally(() => {
+          mainContent.style.opacity = '1';
+        });
+    };
+
+    const buildSearchUrl = () => {
+      const urlObj = new URL(form.action, window.location.origin);
+      const hiddenCat = form.querySelector('input[name="category"]');
+      if (hiddenCat && hiddenCat.value && Number(hiddenCat.value) > 0) {
+        urlObj.searchParams.set('category', hiddenCat.value);
+      }
+      const q = searchInput.value.trim();
+      if (q !== '') {
+        urlObj.searchParams.set('q', q);
+      }
+      return urlObj.toString();
+    };
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      clearTimeout(debounceTimer);
+      loadPlazaUrl(buildSearchUrl(), true, false);
+    });
+
+    searchInput.addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        loadPlazaUrl(buildSearchUrl(), true, false);
+      }, 320);
+    });
+
+    categoryNav.addEventListener('click', e => {
+      const pill = e.target.closest('a.nav-tab-pill');
+      if (!pill || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      loadPlazaUrl(pill.href, true, false);
+    });
+
+    mainContent.addEventListener('click', e => {
+      const pageLink = e.target.closest('.pagination a.page-link');
+      if (!pageLink || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      loadPlazaUrl(pageLink.href, true, true);
+    });
+
+    window.addEventListener('popstate', () => {
+      const params = new URLSearchParams(window.location.search);
+      searchInput.value = params.get('q') || '';
+      loadPlazaUrl(window.location.href, false, false);
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     if (document.getElementById('categoryNav')) {
       initCategoryChevrons();
     }
+    initPlazaAjax();
   });
 </script>
 

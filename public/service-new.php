@@ -330,12 +330,17 @@ renderHeader('Offer a Service — Hiroba', ['current_page' => 'plaza']);
 
           <div class="mb-4">
             <label for="cover-image" class="form-label">Cover Showcase Image (Max 2MB, JPEG/PNG/WebP)</label>
+            <div id="cover-preview-wrap" class="mb-2 d-none">
+              <img id="cover-preview-img" src="" alt="Cover preview" class="rounded border object-fit-cover" style="max-height: 160px; max-width: 100%; border-color: var(--line) !important;">
+            </div>
             <input 
               type="file" 
               name="cover_image" 
               id="cover-image" 
               class="form-control <?= !empty($errors['cover_image']) ? 'is-invalid' : '' ?>" 
               accept="image/jpeg,image/png,image/webp"
+              data-preview-target="cover-preview-img"
+              data-preview-wrap="cover-preview-wrap"
             >
             <small class="text-muted d-block mt-1">All uploaded images undergo automatic GD re-rasterization to permanently strip camera serials and GPS metadata for privacy.</small>
             <?php if (!empty($errors['cover_image'])): ?>
