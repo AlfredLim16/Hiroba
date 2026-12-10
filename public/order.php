@@ -208,6 +208,18 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
 ?>
 
 <div class="container py-4">
+  <!-- Breadcrumb Navigation -->
+  <nav aria-label="Breadcrumb" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+      <li class="breadcrumb-item">
+        <a href="<?= e(url($isUserAdmin ? 'admin.php' : 'dashboard.php')) ?>" class="text-decoration-none text-muted">
+          <?= $isUserAdmin ? 'Admin Desk' : 'My Orders' ?>
+        </a>
+      </li>
+      <li class="breadcrumb-item active" aria-current="page">Order #<?= e($order['order_number']) ?></li>
+    </ol>
+  </nav>
+
   <!-- Header Bar -->
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom">
     <div>
@@ -313,28 +325,32 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
       <!-- Order Status Audit Timeline -->
       <section class="p-4 rounded" style="background-color: var(--surface); border: 1px solid var(--line);">
         <h3 class="h3 mb-3">Order History and Audit Trail</h3>
-        <div class="timeline">
-          <?php foreach ($history as $h): ?>
-            <div class="timeline-item">
-              <div class="timeline-marker"></div>
-              <div class="timeline-content">
-                <div class="timeline-header">
-                  <strong><?= e($h['actor_name']) ?></strong>
-                  <span class="text-muted">&bull;</span>
-                  <span class="timeline-time"><?= e(formatDate($h['created_at'], 'M d, Y h:i A')) ?></span>
-                </div>
-                <div class="text-muted small">
-                  Transitioned from <span class="font-monospace"><?= e($h['from_status']) ?></span> to <span class="font-monospace text-body fw-bold"><?= e($h['to_status']) ?></span>
-                </div>
-                <?php if (!empty($h['change_reason'])): ?>
-                  <div class="timeline-reason rounded">
-                    <?= e($h['change_reason']) ?>
+        <?php if (empty($history)): ?>
+          <p class="small text-muted mb-0">Order initiated — status transitions and updates will be logged here automatically.</p>
+        <?php else: ?>
+          <div class="timeline">
+            <?php foreach ($history as $h): ?>
+              <div class="timeline-item">
+                <div class="timeline-marker"></div>
+                <div class="timeline-content">
+                  <div class="timeline-header">
+                    <strong><?= e($h['actor_name']) ?></strong>
+                    <span class="text-muted">&bull;</span>
+                    <span class="timeline-time"><?= e(formatDate($h['created_at'], 'M d, Y h:i A')) ?></span>
                   </div>
-                <?php endif; ?>
+                  <div class="text-muted small">
+                    Transitioned from <span class="font-monospace"><?= e($h['from_status']) ?></span> to <span class="font-monospace text-body fw-bold"><?= e($h['to_status']) ?></span>
+                  </div>
+                  <?php if (!empty($h['change_reason'])): ?>
+                    <div class="timeline-reason rounded">
+                      <?= e($h['change_reason']) ?>
+                    </div>
+                  <?php endif; ?>
+                </div>
               </div>
-            </div>
-          <?php endforeach; ?>
-        </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
       </section>
     </div>
 

@@ -246,7 +246,7 @@ renderHeader('Student Services Plaza', ['current_page' => 'plaza']);
                   <span class="eyebrow mb-1"><?= e($service['category_name']) ?></span>
                   <h2 class="card-title"><?= e($service['title']) ?></h2>
                   <p class="card-desc">
-                    <?= e(truncateText($service['description'] ?? '', 85)) ?>
+                    <?= e(truncateText($service['description'] ?? '', 160)) ?>
                   </p>
                   <div class="card-badge-row">
                     <span class="pill pill--progress">

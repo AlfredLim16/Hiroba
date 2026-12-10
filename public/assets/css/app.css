@@ -598,13 +598,12 @@ label,
   font-size: 0.90rem;
   line-height: 1.55;
   color: var(--ink-2);
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-height: 2.80rem;
-  flex-grow: 1;
 }
 
 .service-card .card-badge-row {
@@ -2298,4 +2297,14 @@ body.site-body::before {
     mask-image: none !important;
     -webkit-mask-image: none !important;
   }
+}
+
+/* Rounded Responsive Tables */
+.table-responsive {
+  border-radius: var(--radius);
+  -webkit-overflow-scrolling: touch;
+}
+
+.table-responsive > .table {
+  margin-bottom: 0;
 }

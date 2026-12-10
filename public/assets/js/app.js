@@ -21,6 +21,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // 6. Blur focused descendants before Bootstrap applies aria-hidden on modals
   initModalFocusFix();
+
+  // 7. Prevent double-submit & show loading feedback on POST forms
+  initFormSubmitLoading();
 });
 
 // Reads the current theme and sets up all theme toggle buttons
@@ -203,6 +206,32 @@ function initModalFocusFix() {
     const active = document.activeElement;
     if (active && event.target && event.target.contains(active) && typeof active.blur === 'function') {
       active.blur();
+    }
+  });
+}
+
+// Disables submit buttons on POST forms while processing to prevent accidental double-submits
+function initFormSubmitLoading() {
+  document.addEventListener('submit', function (event) {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    if ((form.method || '').toUpperCase() !== 'POST') return;
+    if (event.defaultPrevented) return;
+
+    if (form.dataset.submitting === 'true') {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.submitting = 'true';
+
+    const submitter = event.submitter || form.querySelector('button[type="submit"], input[type="submit"]');
+    if (submitter && submitter instanceof HTMLButtonElement) {
+      setTimeout(function () {
+        submitter.disabled = true;
+        submitter.innerHTML =
+          '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>' +
+          '<span>Processing...</span>';
+      }, 0);
     }
   });
 }
