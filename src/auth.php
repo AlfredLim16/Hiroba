@@ -24,6 +24,7 @@ function initSession(): void
         ini_set('session.cookie_httponly', '1');
         ini_set('session.cookie_samesite', 'Lax');
         ini_set('session.use_strict_mode', '1');
+        ini_set('session.gc_maxlifetime', (string)SESSION_LIFETIME);
 
         if (COOKIE_SECURE) {
             ini_set('session.cookie_secure', '1');
@@ -32,12 +33,14 @@ function initSession(): void
         session_start();
     }
 
-    // Check inactivity timeout (30 minutes)
+    // Check inactivity timeout
     if (isset($_SESSION['user_id'])) {
         $lastActivity = (int)($_SESSION['last_activity'] ?? time());
         if ((time() - $lastActivity) > SESSION_LIFETIME) {
             logoutUser();
-            setFlash('warning', 'Your session expired due to 30 minutes of inactivity. Please sign in again.');
+            $mins = max(1, (int)round(SESSION_LIFETIME / 60));
+            $durationLabel = ($mins === 60) ? '1 hour' : "{$mins} minutes";
+            setFlash('warning', "Your session expired due to {$durationLabel} of inactivity. Please sign in again.");
             redirect('login.php');
         }
         $_SESSION['last_activity'] = time();

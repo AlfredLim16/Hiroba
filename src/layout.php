@@ -322,6 +322,28 @@ function renderHeader(string $pageTitle = '', array $options = []): void
 
     <!-- Custom Client JavaScript -->
     <script src="<?= e(url('assets/js/app.js')) ?>"></script>
+    <?php if (isLoggedIn()): ?>
+      <script>
+        (function() {
+          let lastActivity = Date.now();
+          const markActive = () => { lastActivity = Date.now(); };
+          ['keydown', 'input', 'click', 'pointerdown'].forEach(evt => {
+            document.addEventListener(evt, markActive, { passive: true });
+          });
+
+          const PING_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+          setInterval(() => {
+            if (document.visibilityState === 'visible' && (Date.now() - lastActivity) < PING_INTERVAL_MS) {
+              fetch(<?= json_encode(url('keepalive.php')) ?>, {
+                method: 'GET',
+                credentials: 'same-origin',
+                cache: 'no-store'
+              }).catch(() => {});
+            }
+          }, PING_INTERVAL_MS);
+        })();
+      </script>
+    <?php endif; ?>
   </body>
 
   </html>

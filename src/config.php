@@ -69,8 +69,8 @@ define('DB_USER', (string)($_ENV['DB_USER'] ?? 'root'));
 define('DB_PASS', (string)($_ENV['DB_PASS'] ?? ''));
 
 // Session and security parameters
-define('SESSION_LIFETIME', (int)($_ENV['SESSION_LIFETIME'] ?? 1800));
-define('CSRF_EXPIRY', (int)($_ENV['CSRF_EXPIRY'] ?? 3600));
+define('SESSION_LIFETIME', (int)($_ENV['SESSION_LIFETIME'] ?? 3600));
+define('CSRF_EXPIRY', (int)($_ENV['CSRF_EXPIRY'] ?? 7200));
 define('COOKIE_SECURE', filter_var($_ENV['COOKIE_SECURE'] ?? false, FILTER_VALIDATE_BOOLEAN));
 define('DB_SSL_CA', (string)($_ENV['DB_SSL_CA'] ?? ''));
 
