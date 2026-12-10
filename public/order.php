@@ -23,31 +23,30 @@ $currentUser = currentUser();
 $userId = (int)$currentUser['id'];
 $isUserAdmin = isAdmin();
 
-// 1. Fetch Order Details (Query 4.1)
+// 1. Fetch Order Details via order_details SQL View
 $orderStmt = $pdo->prepare('
   SELECT 
-    o.id AS order_id,
-    o.order_number,
+    od.order_id,
+    od.order_number,
     o.service_id,
-    o.title_at_order AS service_title,
-    o.price_at_order AS price_snapshot,
-    o.delivery_days_at_order,
-    o.status,
-    o.revision_count,
-    o.created_at,
-    o.updated_at,
-    o.buyer_id,
-    buyer.name AS buyer_name,
-    buyer.email AS buyer_email,
-    o.seller_id,
-    seller.name AS seller_name,
-    seller.email AS seller_email,
-    sp.student_id AS seller_student_id
-  FROM orders o
-  JOIN users buyer ON o.buyer_id = buyer.id
-  JOIN users seller ON o.seller_id = seller.id
-  LEFT JOIN seller_profiles sp ON o.seller_id = sp.user_id
-  WHERE o.id = :order_id
+    od.title_at_order AS service_title,
+    od.price_at_order AS price_snapshot,
+    od.delivery_days_at_order,
+    od.status,
+    od.revision_count,
+    od.created_at,
+    od.updated_at,
+    od.buyer_id,
+    od.buyer_name,
+    od.buyer_email,
+    od.seller_id,
+    od.seller_name,
+    od.seller_email,
+    od.seller_contact
+  FROM order_details od
+  JOIN orders o ON od.order_id = o.id
+  WHERE od.order_id = :order_id
+  LIMIT 1
 ');
 $orderStmt->bindValue(':order_id', $orderId, PDO::PARAM_INT);
 $orderStmt->execute();
