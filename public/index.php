@@ -265,8 +265,8 @@ renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']
                         style="width: 22px; height: 22px; border: 1px solid var(--line);"
                         loading="lazy">
                     <?php endif; ?>
-                    <?= renderIcon('verified', 'icon--sm text-ok') ?>
-                    <span><?= e($service['seller_name']) ?></span>
+                    <?= renderIcon('verified', 'icon--sm text-ok flex-shrink-0') ?>
+                    <span class="text-truncate" title="<?= e($service['seller_name']) ?>"><?= e($service['seller_name']) ?></span>
                   </div>
                   <div class="price-card">
                     <?= e(formatPrice((float)$service['price'])) ?>

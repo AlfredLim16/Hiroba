@@ -620,6 +620,7 @@ label,
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   background-color: var(--surface);
   margin-top: auto;
   flex-shrink: 0;
@@ -632,6 +633,17 @@ label,
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.service-card .meta-seller .icon {
+  flex-shrink: 0;
+}
+
+.service-card .price-card {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Status Badges and Pills */
