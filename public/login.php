@@ -149,7 +149,9 @@ renderHeader('Sign In', ['current_page' => 'login']);
         <!-- Recovery Help Section -->
         <div class="mt-4 pt-3 border-top text-center">
           <small class="text-muted d-block mb-2">
-            Forgot your password? Account recovery is facilitated directly by Hiroba Administrators to ensure student identity security.
+            Forgot your password? Contact Hiroba Administration at
+            <a href="mailto:admin@hiroba.edu.ph?subject=Hiroba%20Account%20Recovery%20Request" class="text-decoration-underline" style="color: var(--accent);">admin@hiroba.edu.ph</a>
+            with your full name, registered university email, and Student ID for identity verification and password reset.
           </small>
           <p class="small text-muted mb-0">
             Do not have an account? <a href="<?= e(url('register.php')) ?>" class="text-decoration-none" style="color: var(--accent); font-weight: 400;">Join Plaza here</a>.

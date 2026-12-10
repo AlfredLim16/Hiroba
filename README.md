@@ -175,6 +175,8 @@ Hiroba/
    - Once approved by an Administrator, click **New Service** in your Dashboard to publish listings and manage incoming client orders.
 4. **Administer the Platform (Admin Flow)**:
    - Sign in with an administrator account to access **Admin Desk** (`admin.php`) for seller vetting, user directory lookup, community report moderation, category management, account unlock/password resets, analytics, and audit logs.
+5. **Account Recovery**:
+   - Students who forget their password or get locked out can email Hiroba Administration at `admin@hiroba.edu.ph` with their full name, registered university email, and Student ID. After verifying identity, an Administrator looks up the User ID in the **Users** tab and unlocks the account or issues a temporary password via **Account Recovery & Unlock** (`admin.php?tab=unlock`).
 
 ---
 
