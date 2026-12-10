@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
       });
 
-      setFlash('warn', 'Seller application rejected with explanatory feedback.');
+      setFlash('warning', 'Seller application rejected with explanatory feedback.');
       redirect('admin.php?tab=vetting');
     }
 
@@ -280,7 +280,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       } elseif ($catResult && !empty($catResult['reactivated'])) {
         setFlash('success', 'Category "' . $catResult['name'] . '" was previously hidden and is now active again.');
       } else {
-        setFlash('warn', 'Category "' . ($catResult['name'] ?? $catName) . '" already exists.');
+        setFlash('warning', 'Category "' . ($catResult['name'] ?? $catName) . '" already exists.');
       }
       redirect('admin.php?tab=categories');
     }
@@ -1229,7 +1229,7 @@ renderHeader('Admin Desk — Hiroba', [
             <?php foreach ($auditLogs as $log): ?>
               <tr>
                 <td class="font-monospace">#<?= (int)$log['id'] ?></td>
-                <td><span class="badge bg-secondary-subtle text-dark font-monospace"><?= e($log['action']) ?></span></td>
+                <td><span class="badge bg-secondary-subtle text-body font-monospace"><?= e($log['action']) ?></span></td>
                 <td class="small font-monospace"><?= e($log['entity_type']) ?> #<?= (int)$log['entity_id'] ?></td>
                 <td>
                   <div class="small fw-normal"><?= e($log['actor_name'] ?? 'System') ?></div>

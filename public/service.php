@@ -92,7 +92,7 @@ if (!$service || ($service['service_status'] !== 'active' && !$isOwner && !isAdm
 // 4. Handle Order Submission (Checkout)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   if (!isLoggedIn()) {
-    setFlash('warn', 'Please sign in to your student account to place an order.');
+    setFlash('warning', 'Please sign in to your student account to place an order.');
     redirect('login.php');
   }
 

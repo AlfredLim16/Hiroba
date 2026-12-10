@@ -163,7 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $update->execute([':user_id' => $userId, ':id' => $orderId]);
           });
 
-          setFlash('warn', 'Change request submitted. The order is now back In Progress.');
+          setFlash('warning', 'Change request submitted. The order is now back In Progress.');
           redirect('order.php?id=' . $orderId);
         }
       } else {
@@ -325,7 +325,7 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
                   <span class="timeline-time"><?= e(formatDate($h['created_at'], 'M d, Y h:i A')) ?></span>
                 </div>
                 <div class="text-muted small">
-                  Transitioned from <span class="font-monospace"><?= e($h['from_status']) ?></span> to <span class="font-monospace text-dark fw-bold"><?= e($h['to_status']) ?></span>
+                  Transitioned from <span class="font-monospace"><?= e($h['from_status']) ?></span> to <span class="font-monospace text-body fw-bold"><?= e($h['to_status']) ?></span>
                 </div>
                 <?php if (!empty($h['change_reason'])): ?>
                   <div class="timeline-reason rounded">
@@ -390,7 +390,7 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
                 </button>
 
                 <div class="collapse mt-3" id="rejectCollapse">
-                  <form action="<?= e(url('order.php?id=' . $orderId)) ?>" method="POST" class="p-3 border rounded bg-white">
+                  <form action="<?= e(url('order.php?id=' . $orderId)) ?>" method="POST" class="p-3 border rounded" style="background-color: var(--bg); border-color: var(--line) !important;">
                     <?= csrfField() ?>
                     <input type="hidden" name="order_action" value="reject_order">
                     <label class="form-label" for="reject-reason">Mandatory Decline Reason</label>
@@ -417,6 +417,14 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
                     <span>Submit Work for Review</span>
                   </button>
                 </form>
+              <?php elseif ($order['status'] === 'submitted'): ?>
+                <div class="d-flex align-items-start gap-2 small text-muted mb-0">
+                  <?= renderIcon('clock', 'icon flex-shrink-0 text-warning') ?>
+                  <div>
+                    <strong class="d-block text-body mb-1">Awaiting Buyer Review</strong>
+                    Your deliverable has been submitted. The buyer will review your work to approve and complete the order, or request revisions.
+                  </div>
+                </div>
               <?php endif; ?>
             <?php endif; ?>
 
@@ -430,7 +438,7 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
                 </button>
 
                 <div class="collapse mt-2" id="buyerCancelCollapse">
-                  <form action="<?= e(url('order.php?id=' . $orderId)) ?>" method="POST" class="p-3 border rounded bg-white">
+                  <form action="<?= e(url('order.php?id=' . $orderId)) ?>" method="POST" class="p-3 border rounded" style="background-color: var(--bg); border-color: var(--line) !important;">
                     <?= csrfField() ?>
                     <input type="hidden" name="order_action" value="cancel_order">
                     <label class="form-label" for="cancel-reason">Cancellation Reason</label>
@@ -456,7 +464,7 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
                 </button>
 
                 <div class="collapse mt-3" id="revisionCollapse">
-                  <form action="<?= e(url('order.php?id=' . $orderId)) ?>" method="POST" class="p-3 border rounded bg-white">
+                  <form action="<?= e(url('order.php?id=' . $orderId)) ?>" method="POST" class="p-3 border rounded" style="background-color: var(--bg); border-color: var(--line) !important;">
                     <?= csrfField() ?>
                     <input type="hidden" name="order_action" value="request_revision">
                     <label class="form-label" for="revision-notes">Specific Revision Instructions</label>
@@ -465,6 +473,10 @@ renderHeader('Order #' . $order['order_number'] . ' — Hiroba', ['current_page'
                   </form>
                 </div>
               <?php endif; ?>
+            <?php endif; ?>
+
+            <?php if ($isUserAdmin && !$isBuyer && !$isSeller): ?>
+              <p class="small text-muted mb-0">Administrative read-only view. Order workflow actions are restricted to the buyer and seller.</p>
             <?php endif; ?>
           </div>
         <?php endif; ?>
