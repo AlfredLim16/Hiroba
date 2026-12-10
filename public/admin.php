@@ -1164,7 +1164,7 @@ renderHeader('Admin Desk — Hiroba', [
       </div>
 
       <?php if (empty($lockedUsers)): ?>
-        <div class="empty-state">
+        <div class="empty-state mb-5">
           <div class="empty-state__icon-wrap">
             <?= renderIcon('check', 'icon--xl') ?>
           </div>
@@ -1212,24 +1212,26 @@ renderHeader('Admin Desk — Hiroba', [
       <?php endif; ?>
 
       <!-- Password Reset Form for Direct Verification -->
-      <div id="direct-password-reset-card" class="card p-4 shadow-sm" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); max-width: 600px;">
+      <div id="direct-password-reset-card" class="card p-4 shadow-sm" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);">
         <h3 class="h4 mb-2">Direct Administrator Password Reset</h3>
         <p class="small text-muted mb-3">Reset a student's password after verifying their enrollment credentials.</p>
-        <form action="<?= e(url('admin.php?tab=unlock')) ?>" method="POST">
+        <form action="<?= e(url('admin.php?tab=unlock')) ?>" method="POST" class="row g-3 align-items-end">
           <?= csrfField() ?>
           <input type="hidden" name="admin_action" value="reset_password">
 
-          <div class="mb-3">
+          <div class="col-md-3">
             <label for="target-user-id" class="form-label">Student User ID</label>
             <input type="number" name="target_user_id" id="target-user-id" class="form-control" placeholder="e.g., 3" required>
           </div>
 
-          <div class="mb-3">
+          <div class="col-md-6">
             <label for="temp-pwd" class="form-label">New Temporary Password (Min. 8 chars)</label>
             <input type="password" name="temp_password" id="temp-pwd" class="form-control" placeholder="Enter new student password" minlength="8" required>
           </div>
 
-          <button type="submit" class="btn-tactile btn-accent btn-sm">Issue Password Reset</button>
+          <div class="col-md-3 d-grid">
+            <button type="submit" class="btn-tactile btn-accent justify-content-center">Issue Password Reset</button>
+          </div>
         </form>
       </div>
 

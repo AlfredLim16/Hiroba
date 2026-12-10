@@ -24,6 +24,7 @@
 
 ### Security & Reliability
 - **Hardened Authentication (`src/auth.php`)**: `password_hash()` / `password_verify()`, CSRF token validation on all state-changing forms, HTTPOnly + SameSite cookies, 1-hour inactivity timeout with active-user keep-alive (`public/keepalive.php`), and brute-force lockout (5 failed attempts → 15-minute lock via `record_login_attempt` stored procedure).
+- **Anti-Bot & HTTP Security Hardening (`src/functions.php`, `src/layout.php`, `public/.htaccess`)**: Off-screen honeypot fields + minimum submit-time traps and sliding-window rate limiting on public registration and recovery forms, plus HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and `HSTS` over HTTPS).
 - **Safe Image Processing & Persistence (`src/upload.php`, `public/upload-serve.php`)**: Validates MIME headers and dimensions, re-encodes images with PHP GD (stripping 100% of EXIF/GPS metadata), blocks PHP execution in `public/uploads/.htaccess`, and mirrors uploaded images into the `uploaded_files` (`MEDIUMBLOB`) database table with automatic disk re-caching for ephemeral hosts like Render Free Tier.
 
 ---

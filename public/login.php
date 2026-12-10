@@ -30,75 +30,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $errorMessage = $msg;
     }
   } elseif ($formAction === 'recovery_request') {
-    $recName = trim((string)($_POST['rec_name'] ?? ''));
-    $recEmail = mb_strtolower(trim((string)($_POST['rec_email'] ?? '')));
-    $recStudentId = trim((string)($_POST['rec_student_id'] ?? ''));
-    $recReason = trim((string)($_POST['rec_reason'] ?? ''));
-
-    if (mb_strlen($recName) < 2 || mb_strlen($recName) > 80) {
-      $recoveryError = 'Please enter your full name (2 to 80 characters).';
+    if (isBotSubmission('recovery', 2)) {
+      $recoveryError = 'Automated submission detected. Please try again normally.';
       $openRecoveryModal = true;
-    } elseif (!filter_var($recEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($recEmail) > 190) {
-      $recoveryError = 'Please enter a valid registered university email address.';
-      $openRecoveryModal = true;
-    } elseif (mb_strlen($recStudentId) > 30) {
-      $recoveryError = 'Student ID cannot exceed 30 characters.';
-      $openRecoveryModal = true;
-    } elseif (mb_strlen($recReason) < 5 || mb_strlen($recReason) > 500) {
-      $recoveryError = 'Please describe your recovery issue (5 to 500 characters).';
+    } elseif (!checkRateLimit('recovery', 3, 900)) {
+      $recoveryError = 'Too many recovery requests. Please wait 15 minutes before submitting another request.';
       $openRecoveryModal = true;
     } else {
-      try {
-        $pdo = getDbConnection();
-        $pdo->exec('
-          CREATE TABLE IF NOT EXISTS recovery_requests (
-            id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-            user_id INT NULL,
-            full_name VARCHAR(80) NOT NULL,
-            email VARCHAR(190) NOT NULL,
-            student_id VARCHAR(30) NULL,
-            reason VARCHAR(500) NOT NULL,
-            status ENUM(\'pending\', \'resolved\', \'dismissed\') NOT NULL DEFAULT \'pending\',
-            resolved_by INT NULL,
-            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-            FOREIGN KEY (user_id) REFERENCES users(id),
-            FOREIGN KEY (resolved_by) REFERENCES users(id)
-          )
-        ');
+      $recName = trim((string)($_POST['rec_name'] ?? ''));
+      $recEmail = mb_strtolower(trim((string)($_POST['rec_email'] ?? '')));
+      $recStudentId = trim((string)($_POST['rec_student_id'] ?? ''));
+      $recReason = trim((string)($_POST['rec_reason'] ?? ''));
 
-        // Silently match non-admin user without leaking account existence
-        $uStmt = $pdo->prepare('SELECT id FROM users WHERE email = :email AND is_admin = 0 LIMIT 1');
-        $uStmt->execute([':email' => $recEmail]);
-        $matchedUserId = $uStmt->fetchColumn();
-        $linkedUserId = $matchedUserId !== false ? (int)$matchedUserId : null;
-
-        // Avoid duplicate pending spam from the same email within 10 minutes
-        $dupStmt = $pdo->prepare('
-          SELECT id FROM recovery_requests
-          WHERE email = :email AND status = \'pending\' AND created_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE)
-          LIMIT 1
-        ');
-        $dupStmt->execute([':email' => $recEmail]);
-
-        if (!$dupStmt->fetch()) {
-          $ins = $pdo->prepare('
-            INSERT INTO recovery_requests (user_id, full_name, email, student_id, reason, status, created_at)
-            VALUES (:user_id, :full_name, :email, :student_id, :reason, \'pending\', NOW())
-          ');
-          $ins->bindValue(':user_id', $linkedUserId, $linkedUserId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
-          $ins->bindValue(':full_name', $recName, PDO::PARAM_STR);
-          $ins->bindValue(':email', $recEmail, PDO::PARAM_STR);
-          $ins->bindValue(':student_id', $recStudentId !== '' ? $recStudentId : null, $recStudentId !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
-          $ins->bindValue(':reason', $recReason, PDO::PARAM_STR);
-          $ins->execute();
-        }
-
-        setFlash('success', 'Your account recovery request has been sent to the Hiroba Admin Desk for verification.');
-        redirect('login.php');
-      } catch (PDOException $e) {
-        $recoveryError = 'Unable to submit your recovery request right now. Please try again shortly.';
+      if (mb_strlen($recName) < 2 || mb_strlen($recName) > 80) {
+        $recoveryError = 'Please enter your full name (2 to 80 characters).';
         $openRecoveryModal = true;
+      } elseif (!filter_var($recEmail, FILTER_VALIDATE_EMAIL) || mb_strlen($recEmail) > 190) {
+        $recoveryError = 'Please enter a valid registered university email address.';
+        $openRecoveryModal = true;
+      } elseif (mb_strlen($recStudentId) > 30) {
+        $recoveryError = 'Student ID cannot exceed 30 characters.';
+        $openRecoveryModal = true;
+      } elseif (mb_strlen($recReason) < 5 || mb_strlen($recReason) > 500) {
+        $recoveryError = 'Please describe your recovery issue (5 to 500 characters).';
+        $openRecoveryModal = true;
+      } else {
+        try {
+          $pdo = getDbConnection();
+          $pdo->exec('
+            CREATE TABLE IF NOT EXISTS recovery_requests (
+              id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              user_id INT NULL,
+              full_name VARCHAR(80) NOT NULL,
+              email VARCHAR(190) NOT NULL,
+              student_id VARCHAR(30) NULL,
+              reason VARCHAR(500) NOT NULL,
+              status ENUM(\'pending\', \'resolved\', \'dismissed\') NOT NULL DEFAULT \'pending\',
+              resolved_by INT NULL,
+              created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              FOREIGN KEY (user_id) REFERENCES users(id),
+              FOREIGN KEY (resolved_by) REFERENCES users(id)
+            )
+          ');
+
+          // Silently match non-admin user without leaking account existence
+          $uStmt = $pdo->prepare('SELECT id FROM users WHERE email = :email AND is_admin = 0 LIMIT 1');
+          $uStmt->execute([':email' => $recEmail]);
+          $matchedUserId = $uStmt->fetchColumn();
+          $linkedUserId = $matchedUserId !== false ? (int)$matchedUserId : null;
+
+          // Avoid duplicate pending spam from the same email within 10 minutes
+          $dupStmt = $pdo->prepare('
+            SELECT id FROM recovery_requests
+            WHERE email = :email AND status = \'pending\' AND created_at > DATE_SUB(NOW(), INTERVAL 10 MINUTE)
+            LIMIT 1
+          ');
+          $dupStmt->execute([':email' => $recEmail]);
+
+          if (!$dupStmt->fetch()) {
+            $ins = $pdo->prepare('
+              INSERT INTO recovery_requests (user_id, full_name, email, student_id, reason, status, created_at)
+              VALUES (:user_id, :full_name, :email, :student_id, :reason, \'pending\', NOW())
+            ');
+            $ins->bindValue(':user_id', $linkedUserId, $linkedUserId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+            $ins->bindValue(':full_name', $recName, PDO::PARAM_STR);
+            $ins->bindValue(':email', $recEmail, PDO::PARAM_STR);
+            $ins->bindValue(':student_id', $recStudentId !== '' ? $recStudentId : null, $recStudentId !== '' ? PDO::PARAM_STR : PDO::PARAM_NULL);
+            $ins->bindValue(':reason', $recReason, PDO::PARAM_STR);
+            $ins->execute();
+          }
+
+          setFlash('success', 'Your account recovery request has been sent to the Hiroba Admin Desk for verification.');
+          redirect('login.php');
+        } catch (PDOException $e) {
+          $recoveryError = 'Unable to submit your recovery request right now. Please try again shortly.';
+          $openRecoveryModal = true;
+        }
       }
     }
   } else {
@@ -263,6 +271,7 @@ renderHeader('Sign In', ['current_page' => 'login']);
       </div>
       <form action="<?= e(url('login.php')) ?>" method="POST" id="recovery-request-form" novalidate>
         <?= csrfField() ?>
+        <?= honeypotField('recovery') ?>
         <input type="hidden" name="form_action" value="recovery_request">
         <div class="modal-body p-4">
           <p class="small text-muted mb-3">

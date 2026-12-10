@@ -19,6 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $submittedToken = (string)($_POST['csrf_token'] ?? '');
   if (!verifyCsrfToken($submittedToken)) {
     $errors['general'] = 'Security validation failed (CSRF). Please refresh the page and try again.';
+  } elseif (isBotSubmission('register', 2)) {
+    $errors['general'] = 'Automated submission detected. Please try again normally.';
+  } elseif (!checkRateLimit('register', 5, 3600)) {
+    $errors['general'] = 'Too many registration attempts. Please wait a while before trying again.';
   } else {
     $nameInput = trim((string)($_POST['name'] ?? ''));
     $emailInput = trim((string)($_POST['email'] ?? ''));
@@ -96,6 +100,7 @@ renderHeader('Create Account', ['current_page' => 'register']);
         <!-- Registration Form -->
         <form action="<?= e(url('register.php')) ?>" method="POST" id="register-form" novalidate>
           <?= csrfField() ?>
+          <?= honeypotField('register') ?>
 
           <div class="mb-3">
             <label for="reg-name" class="form-label">Full Name</label>

@@ -103,6 +103,63 @@ function csrfField(): string
 }
 
 /**
+ * Render an off-screen honeypot trap field and record form render time for anti-bot validation.
+ */
+function honeypotField(string $formKey): string
+{
+    ensureSessionStarted();
+    $_SESSION['form_render_ts'][$formKey] = time();
+
+    return '<div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">'
+        . '<label>Leave this field empty<input type="text" name="website_url" value="" tabindex="-1" autocomplete="off"></label>'
+        . '</div>';
+}
+
+/**
+ * Detect automated bot submissions via honeypot field fill or impossibly fast submission time.
+ */
+function isBotSubmission(string $formKey, int $minSeconds = 2): bool
+{
+    ensureSessionStarted();
+
+    if (trim((string)($_POST['website_url'] ?? '')) !== '') {
+        return true;
+    }
+
+    $renderedAt = (int)($_SESSION['form_render_ts'][$formKey] ?? 0);
+    if ($renderedAt > 0 && (time() - $renderedAt) < $minSeconds) {
+        return true;
+    }
+
+    return false;
+}
+
+/**
+ * Sliding-window session rate limiter. Returns true if allowed, false if limit exceeded.
+ */
+function checkRateLimit(string $bucketKey, int $maxAttempts, int $windowSeconds): bool
+{
+    ensureSessionStarted();
+
+    $now = time();
+    $history = $_SESSION['rate_limit'][$bucketKey] ?? [];
+    if (!is_array($history)) {
+        $history = [];
+    }
+
+    $history = array_values(array_filter($history, static fn($ts): bool => ($now - (int)$ts) < $windowSeconds));
+
+    if (count($history) >= $maxAttempts) {
+        $_SESSION['rate_limit'][$bucketKey] = $history;
+        return false;
+    }
+
+    $history[] = $now;
+    $_SESSION['rate_limit'][$bucketKey] = $history;
+    return true;
+}
+
+/**
  * Set a transient flash message for the subsequent page request.
  */
 function setFlash(string $type, string $message): void

@@ -23,6 +23,19 @@ function renderHeader(string $pageTitle = '', array $options = []): void
 {
   initSession();
 
+  if (!headers_sent()) {
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+    $isHttps = COOKIE_SECURE
+      || (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+      || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+    if ($isHttps) {
+      header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+  }
+
   $cleanPageTitle = trim((string)preg_replace('/\s*[—–-]+\s*' . preg_quote(APP_NAME, '/') . '\s*$/iu', '', $pageTitle));
   $siteTitle = $cleanPageTitle !== '' ? e(APP_NAME) . ' — ' . e($cleanPageTitle) : e(APP_NAME) . ' — Student Services Plaza';
   $activeTheme = ($_COOKIE['hiroba_theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
