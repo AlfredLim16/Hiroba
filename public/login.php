@@ -282,12 +282,20 @@ renderHeader('Sign In', ['current_page' => 'login']);
           </div>
 
           <div class="mb-3">
-            <label for="rec-email" class="form-label">Registered University Email</label>
-            <input type="email" name="rec_email" id="rec-email" class="form-control" placeholder="e.g., student@campus.edu.ph" value="<?= e((string)($_POST['rec_email'] ?? $emailInput)) ?>" maxlength="190" required>
+            <label for="rec-email" class="form-label">Your Registered University Email</label>
+            <input type="email" name="rec_email" id="rec-email" class="form-control" placeholder="e.g., student@campus.edu.ph" value="<?= e((string)($_POST['rec_email'] ?? '')) ?>" maxlength="190" required>
           </div>
 
           <div class="mb-3">
-            <label for="rec-student-id" class="form-label">Student ID <span class="text-muted">(Optional)</span></label>
+            <label for="rec-role" class="form-label">Account Type</label>
+            <select name="rec_role" id="rec-role" class="form-select">
+              <option value="buyer" <?= (($_POST['rec_role'] ?? 'buyer') === 'buyer') ? 'selected' : '' ?>>Student / Buyer</option>
+              <option value="seller" <?= (($_POST['rec_role'] ?? '') === 'seller') ? 'selected' : '' ?>>Student Seller</option>
+            </select>
+          </div>
+
+          <div class="mb-3" id="rec-student-id-wrap" style="display: <?= (($_POST['rec_role'] ?? 'buyer') === 'seller') ? 'block' : 'none' ?>;">
+            <label for="rec-student-id" class="form-label">Student ID</label>
             <input type="text" name="rec_student_id" id="rec-student-id" class="form-control font-monospace" placeholder="e.g., 2023-01452" value="<?= e((string)($_POST['rec_student_id'] ?? '')) ?>" maxlength="30">
           </div>
 
@@ -366,21 +374,35 @@ renderHeader('Sign In', ['current_page' => 'login']);
       setTimeout(updateSubmitState, 500);
     }
 
-    // Recovery Request Modal: Auto-disable submit button until required fields are filled
+    // Recovery Request Modal: Toggle Student ID for Sellers + Auto-disable submit button
     const recName = document.getElementById('rec-name');
     const recEmail = document.getElementById('rec-email');
+    const recRole = document.getElementById('rec-role');
+    const recStudentIdWrap = document.getElementById('rec-student-id-wrap');
+    const recStudentId = document.getElementById('rec-student-id');
     const recReason = document.getElementById('rec-reason');
     const recSubmit = document.getElementById('recovery-submit-btn');
 
     if (recName && recEmail && recReason && recSubmit) {
       const updateRecoveryBtn = () => {
+        const isSellerRole = recRole && recRole.value === 'seller';
+        if (recStudentIdWrap) {
+          recStudentIdWrap.style.display = isSellerRole ? 'block' : 'none';
+        }
+        if (recStudentId) {
+          recStudentId.required = isSellerRole;
+          if (!isSellerRole) recStudentId.value = '';
+        }
+
+        const sellerIdOk = !isSellerRole || (recStudentId && recStudentId.value.trim() !== '');
         const ready =
           recName.value.trim().length >= 2 &&
           recEmail.value.trim() !== '' &&
+          sellerIdOk &&
           recReason.value.trim().length >= 5;
         recSubmit.disabled = !ready;
       };
-      [recName, recEmail, recReason].forEach(el => {
+      [recName, recEmail, recRole, recStudentId, recReason].filter(Boolean).forEach(el => {
         el.addEventListener('input', updateRecoveryBtn);
         el.addEventListener('change', updateRecoveryBtn);
       });
