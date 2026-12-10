@@ -219,10 +219,7 @@ renderHeader($service['title'] . ' — Hiroba', ['current_page' => 'plaza']);
               <h3 class="h3 mb-0" style="font-size: 1.15rem;"><?= e($service['seller_name']) ?></h3>
               <span class="pill pill--completed" style="font-size: 0.60rem;">Verified Student Seller</span>
             </div>
-            <div class="d-flex align-items-center gap-1 mt-1 small text-muted">
-              <?= renderIcon('verified', 'icon--sm text-ok flex-shrink-0') ?>
-              <span>Campus Peer Talent</span>
-            </div>
+            <small class="text-muted d-block mt-1">Campus Peer Talent</small>
           </div>
         </div>
 
