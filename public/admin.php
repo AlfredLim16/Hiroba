@@ -168,6 +168,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     elseif ($action === 'unlock_user') {
       $targetUserId = max(0, (int)($_POST['target_user_id'] ?? 0));
 
+      $userCheck = $pdo->prepare('SELECT id, name FROM users WHERE id = :id LIMIT 1');
+      $userCheck->execute([':id' => $targetUserId]);
+      $targetUser = $userCheck->fetch();
+
+      if (!$targetUser) {
+        setFlash('danger', 'User ID #' . $targetUserId . ' was not found.');
+        redirect('admin.php?tab=unlock');
+      }
+
       dbTransaction(function (PDO $db) use ($targetUserId, $adminId) {
         $upd = $db->prepare('
           UPDATE users 
@@ -187,7 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
       });
 
-      setFlash('success', 'Student account has been unlocked. Failed login counters reset.');
+      setFlash('success', 'Account for ' . $targetUser['name'] . ' (#' . $targetUserId . ') has been unlocked. Failed login counters reset.');
       redirect('admin.php?tab=unlock');
     }
 
@@ -196,8 +205,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $targetUserId = max(0, (int)($_POST['target_user_id'] ?? 0));
       $newPassword = trim((string)($_POST['temp_password'] ?? ''));
 
+      if ($targetUserId <= 0) {
+        setFlash('danger', 'Please enter a valid Student User ID.');
+        redirect('admin.php?tab=unlock');
+      }
+
       if ($newPassword === '' || strlen($newPassword) < 8) {
         setFlash('danger', 'Password must be at least 8 characters long.');
+        redirect('admin.php?tab=unlock');
+      }
+
+      $userCheck = $pdo->prepare('SELECT id, name, email, is_admin FROM users WHERE id = :id LIMIT 1');
+      $userCheck->execute([':id' => $targetUserId]);
+      $targetUser = $userCheck->fetch();
+
+      if (!$targetUser) {
+        setFlash('danger', 'No student account found with User ID #' . $targetUserId . '.');
+        redirect('admin.php?tab=unlock');
+      }
+
+      if ((int)$targetUser['is_admin'] === 1) {
+        setFlash('danger', 'Administrator passwords cannot be reset from this form. Use Account Settings instead.');
         redirect('admin.php?tab=unlock');
       }
 
@@ -223,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
       });
 
-      setFlash('success', 'Student password has been reset successfully.');
+      setFlash('success', 'Password for ' . $targetUser['name'] . ' (' . $targetUser['email'] . ') has been reset successfully.');
       redirect('admin.php?tab=unlock');
     }
 
