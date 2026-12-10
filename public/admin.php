@@ -719,14 +719,14 @@ renderHeader('Admin Desk — Hiroba', [
             type="text"
             name="q"
             id="admin-user-search"
-            class="form-control form-control-sm"
+            class="form-control"
             value="<?= e($userSearch) ?>"
             placeholder="e.g., Juan, @university.edu, 2024-0001"
           >
         </div>
         <div class="col-md-3">
           <label for="admin-user-role" class="form-label small text-muted mb-1">Filter by role</label>
-          <select name="role" id="admin-user-role" class="form-select form-select-sm">
+          <select name="role" id="admin-user-role" class="form-select">
             <option value="all" <?= $userRoleFilter === 'all' ? 'selected' : '' ?>>All Users</option>
             <option value="student" <?= $userRoleFilter === 'student' ? 'selected' : '' ?>>Students (Non-Seller)</option>
             <option value="seller" <?= $userRoleFilter === 'seller' ? 'selected' : '' ?>>Verified Sellers</option>
@@ -735,9 +735,9 @@ renderHeader('Admin Desk — Hiroba', [
           </select>
         </div>
         <div class="col-md-4 d-flex gap-2">
-          <button type="submit" class="btn-tactile btn-accent btn-sm">Filter</button>
+          <button type="submit" class="btn-tactile btn-accent">Filter</button>
           <?php if ($userSearch !== '' || $userRoleFilter !== 'all'): ?>
-            <a href="<?= e(url('admin.php?tab=users')) ?>" class="btn-tactile btn-outline btn-sm">Reset</a>
+            <a href="<?= e(url('admin.php?tab=users')) ?>" class="btn-tactile btn-outline">Reset</a>
           <?php endif; ?>
         </div>
       </form>
