@@ -43,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-renderHeader('Sign In - Academic Student Marketplace', ['current_page' => 'login']);
+renderHeader('Sign In', ['current_page' => 'login']);
 ?>
 
 <div class="container py-5">

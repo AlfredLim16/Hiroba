@@ -98,7 +98,7 @@ $servicesStmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $servicesStmt->execute();
 $services = $servicesStmt->fetchAll();
 
-renderHeader('Plaza - Academic Student Marketplace', ['current_page' => 'plaza']);
+renderHeader('Student Services Plaza', ['current_page' => 'plaza']);
 ?>
 
 <div class="container py-4">

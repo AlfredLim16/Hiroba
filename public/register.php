@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   }
 }
 
-renderHeader('Join Marketplace - Academic Student Registration', ['current_page' => 'register']);
+renderHeader('Create Account', ['current_page' => 'register']);
 ?>
 
 <div class="container py-5">

@@ -24,7 +24,7 @@ function renderHeader(string $pageTitle = '', array $options = []): void
   initSession();
 
   $cleanPageTitle = trim((string)preg_replace('/\s*[—–-]+\s*' . preg_quote(APP_NAME, '/') . '\s*$/iu', '', $pageTitle));
-  $siteTitle = $cleanPageTitle !== '' ? e($cleanPageTitle) . ' — ' . e(APP_NAME) : e(APP_NAME) . ' — Student Services Plaza';
+  $siteTitle = $cleanPageTitle !== '' ? e(APP_NAME) . ' — ' . e($cleanPageTitle) : e(APP_NAME) . ' — Student Services Plaza';
   $activeTheme = ($_COOKIE['hiroba_theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
   $currentUser = getCurrentUser();
   $loggedIn = $currentUser !== null;
