@@ -1002,8 +1002,16 @@ label,
   background-color: var(--ok);
 }
 
+.hiroba-toast--warning .hiroba-toast__bar {
+  background-color: var(--warn);
+}
+
 .hiroba-toast--danger .hiroba-toast__bar {
   background-color: var(--danger);
+}
+
+.hiroba-toast--info .hiroba-toast__bar {
+  background-color: var(--progress);
 }
 
 /* Form Validation States */

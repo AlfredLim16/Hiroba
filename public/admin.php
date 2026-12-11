@@ -63,7 +63,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Action B: Reject Seller Application
     elseif ($action === 'reject_seller') {
       $profileId = max(0, (int)($_POST['profile_id'] ?? 0));
-      $feedback = trim((string)($_POST['admin_feedback'] ?? 'Application declined. Student credentials incomplete.'));
+      $feedback = trim((string)($_POST['admin_feedback'] ?? ''));
+      if ($feedback === '') {
+        $feedback = 'Application declined. Student credentials incomplete.';
+      }
+      $feedback = mb_substr($feedback, 0, 255);
 
       dbTransaction(function (PDO $db) use ($profileId, $adminId, $feedback) {
         $upd = $db->prepare('
@@ -773,18 +777,79 @@ renderHeader('Admin Desk — Hiroba', [
                       <button type="submit" class="btn-tactile btn-accent btn-sm me-1">Approve</button>
                     </form>
 
-                    <form action="<?= e(url('admin.php?tab=vetting')) ?>" method="POST" class="d-inline">
-                      <?= csrfField() ?>
-                      <input type="hidden" name="admin_action" value="reject_seller">
-                      <input type="hidden" name="profile_id" value="<?= (int)$seller['profile_id'] ?>">
-                      <button type="submit" class="btn-tactile btn-outline btn-sm text-danger" onclick="return confirm('Reject this seller application?');">Reject</button>
-                    </form>
+                    <button
+                      type="button"
+                      class="btn-tactile btn-outline btn-sm text-danger open-reject-seller-btn"
+                      data-profile-id="<?= (int)$seller['profile_id'] ?>"
+                      data-applicant-name="<?= e($seller['name']) ?>"
+                      data-bs-toggle="modal"
+                      data-bs-target="#rejectSellerModal">
+                      Reject
+                    </button>
                   </td>
                 </tr>
               <?php endforeach; ?>
             </tbody>
           </table>
         </div>
+
+        <!-- Reject Seller Feedback Modal -->
+        <div class="modal fade" id="rejectSellerModal" tabindex="-1" aria-labelledby="rejectSellerModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink);">
+              <div class="modal-header border-bottom" style="border-color: var(--line) !important;">
+                <div>
+                  <span class="eyebrow d-block mb-1">Seller Vetting</span>
+                  <h2 class="modal-title h4 mb-0" id="rejectSellerModalLabel">Reject Seller Application</h2>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="<?= e(url('admin.php?tab=vetting')) ?>" method="POST">
+                <?= csrfField() ?>
+                <input type="hidden" name="admin_action" value="reject_seller">
+                <input type="hidden" name="profile_id" id="reject-seller-profile-id" value="">
+                <div class="modal-body p-4">
+                  <p class="small text-muted mb-3">
+                    Provide clear feedback for <strong id="reject-seller-applicant-name" class="text-body">this applicant</strong> explaining what needs to be fixed before resubmitting.
+                  </p>
+                  <div class="mb-1">
+                    <label for="reject-seller-feedback" class="form-label">Rejection Reason / Feedback</label>
+                    <textarea
+                      name="admin_feedback"
+                      id="reject-seller-feedback"
+                      class="form-control"
+                      rows="3"
+                      maxlength="255"
+                      placeholder="e.g., Blurry Student ID photo. Please upload a clearer photo of your ID and resubmit."
+                      required></textarea>
+                  </div>
+                </div>
+                <div class="modal-footer border-top" style="border-color: var(--line) !important;">
+                  <button type="button" class="btn-tactile btn-outline" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn-tactile btn-accent">Confirm Rejection</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <script>
+          document.addEventListener('DOMContentLoaded', function() {
+            const profileIdInput = document.getElementById('reject-seller-profile-id');
+            const applicantNameEl = document.getElementById('reject-seller-applicant-name');
+            const feedbackInput = document.getElementById('reject-seller-feedback');
+            document.querySelectorAll('.open-reject-seller-btn').forEach(btn => {
+              btn.addEventListener('click', function() {
+                if (profileIdInput) profileIdInput.value = this.getAttribute('data-profile-id') || '';
+                if (applicantNameEl) applicantNameEl.textContent = this.getAttribute('data-applicant-name') || 'this applicant';
+                if (feedbackInput) {
+                  feedbackInput.value = '';
+                  setTimeout(() => feedbackInput.focus(), 250);
+                }
+              });
+            });
+          });
+        </script>
       <?php endif; ?>
     </section>
 

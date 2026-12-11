@@ -216,10 +216,10 @@ function renderHeader(string $pageTitle = '', array $options = []): void
 
     <!-- Flash Toast Notification Container -->
     <?php if ($flash !== null): ?>
-      <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1080;">
-        <div class="toast show toast--<?= e($flash['type']) ?>" role="alert" aria-live="assertive" aria-atomic="true" id="hirobaFlashToast">
-          <div class="toast-body d-flex align-items-start gap-2">
-            <span class="toast-icon">
+      <div class="position-fixed top-0 end-0 p-3" style="z-index: 1080; width: 100%; max-width: 380px; pointer-events: none;">
+        <div class="hiroba-toast hiroba-toast--<?= e($flash['type']) ?>" role="alert" aria-live="assertive" aria-atomic="true" id="hirobaFlashToast">
+          <div class="hiroba-toast__body">
+            <span class="toast-icon flex-shrink-0">
               <?php if ($flash['type'] === 'success'): ?>
                 <?= renderIcon('check', 'text-ok') ?>
               <?php elseif ($flash['type'] === 'danger'): ?>
@@ -230,12 +230,16 @@ function renderHeader(string $pageTitle = '', array $options = []): void
                 <?= renderIcon('info', 'text-progress') ?>
               <?php endif; ?>
             </span>
-            <div class="toast-message flex-grow-1">
+            <div class="hiroba-toast__message">
               <?= e($flash['message']) ?>
             </div>
-            <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="toast" aria-label="Dismiss notification"></button>
+            <button type="button" class="hiroba-toast__close" aria-label="Dismiss notification">
+              <?= renderIcon('close', 'icon--sm') ?>
+            </button>
           </div>
-          <div class="toast-progress"></div>
+          <div class="hiroba-toast__progress">
+            <div class="hiroba-toast__bar"></div>
+          </div>
         </div>
       </div>
     <?php endif; ?>

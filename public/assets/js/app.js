@@ -66,7 +66,7 @@ function initThemeToggle() {
   });
 }
 
-// Auto-dismisses flash toasts after 4000ms with a countdown progress bar
+// Auto-dismisses flash toasts after 4000ms with a smooth countdown progress bar
 function initFlashToasts() {
   const toasts = document.querySelectorAll('.hiroba-toast');
   toasts.forEach(function (toast) {
@@ -74,9 +74,11 @@ function initFlashToasts() {
     const closeBtn = toast.querySelector('.hiroba-toast__close');
 
     if (bar) {
-      // Trigger CSS width transition from 100% to 0%
+      // Double rAF guarantees initial 100% width is painted before transitioning to 0%
       requestAnimationFrame(function () {
-        bar.style.width = '0%';
+        requestAnimationFrame(function () {
+          bar.style.width = '0%';
+        });
       });
     }
 

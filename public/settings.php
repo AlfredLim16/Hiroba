@@ -295,11 +295,26 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
                 <strong>Application Under Review.</strong> Hiroba Administrators are reviewing your accreditation credentials. You will be notified once vetted.
               </div>
             </div>
+          <?php elseif ($sellerProfile && $sellerProfile['status'] === 'rejected'): ?>
+            <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" style="background-color: var(--danger-soft); border-color: transparent; color: var(--danger);">
+              <?= renderIcon('alert', 'icon flex-shrink-0 mt-1') ?>
+              <div>
+                <strong>Application Declined.</strong>
+                <?php if (!empty($sellerProfile['admin_feedback'])): ?>
+                  <div class="mt-1"><strong>Administrator Feedback:</strong> <?= e($sellerProfile['admin_feedback']) ?></div>
+                <?php endif; ?>
+                <div class="small mt-1">Please update your details or upload a clearer ID photo below, then click <strong>Resubmit Seller Application</strong> for re-review.</div>
+              </div>
+            </div>
           <?php elseif ($sellerProfile && $sellerProfile['status'] === 'suspended'): ?>
             <div class="alert alert-danger d-flex align-items-center gap-2 mb-4" style="background-color: var(--danger-soft); border-color: transparent; color: var(--danger);">
               <?= renderIcon('alert', 'icon flex-shrink-0') ?>
               <div>
-                <strong>Account Suspended.</strong> Your seller privileges are temporarily suspended. Please contact the Hiroba Administration.
+                <strong>Account Suspended.</strong> Your seller privileges are temporarily suspended.
+                <?php if (!empty($sellerProfile['admin_feedback'])): ?>
+                  <span>Reason: <?= e($sellerProfile['admin_feedback']) ?></span>
+                <?php endif; ?>
+                Please contact Hiroba Administration.
               </div>
             </div>
           <?php endif; ?>
@@ -370,8 +385,15 @@ renderHeader('Account Settings — Hiroba', ['current_page' => 'settings']);
             </div>
 
             <div class="text-end">
-              <button type="submit" class="btn-tactile btn-accent">
-                <?= $sellerProfile ? 'Update Seller Application' : 'Submit Seller Application' ?>
+              <?php
+              $isSuspendedSeller = ($sellerProfile && ($sellerProfile['status'] ?? '') === 'suspended');
+              $isRejectedSeller = ($sellerProfile && ($sellerProfile['status'] ?? '') === 'rejected');
+              $sellerBtnLabel = $isRejectedSeller
+                ? 'Resubmit Seller Application'
+                : ($sellerProfile ? 'Update Seller Application' : 'Submit Seller Application');
+              ?>
+              <button type="submit" class="btn-tactile btn-accent" <?= $isSuspendedSeller ? 'disabled' : '' ?>>
+                <?= e($sellerBtnLabel) ?>
               </button>
             </div>
           </form>
