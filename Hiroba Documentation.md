@@ -71,13 +71,14 @@ Hiroba serves the college community. Each student uses one account. Every user s
 * Login Lockout Protection: If someone enters the wrong password 5 times in a row, the system locks the account for 15 minutes.  
 * Login Activity Record: The system records every sign-in attempt (success, failure, or lockout) with the time and device details to detect suspicious login activity.  
 * Admin Action Record: The system saves a permanent record whenever an administrator approves a seller, unlocks an account, hides a service, or resolves a report.  
-* Automatic Sign Out: If a student leaves the website inactive for 30 minutes, the system signs them out automatically. This protects accounts on shared campus computers.  
-* Double-Click Protection: Every form uses a one-time security check so clicking a button twice does not create duplicate orders.  
+* Automatic Sign Out: If a student leaves the website inactive for 1 hour, the system signs them out automatically. While the student is actively typing or clicking in a form, a lightweight keep-alive ping keeps the session alive. This protects accounts on shared campus computers without interrupting slow typing.  
+* Double-Click & Bot Protection: Every form uses a CSRF security check, submit loading states to prevent accidental double-clicks, off-screen honeypot fields + timing traps against spam bots, sliding-window rate limiting on registration and recovery forms, and HTTP security headers (`X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, and `HSTS`).  
 * Saved Browser Preferences: The website uses small browser cookies only for basic convenience:  
   * Remember the student's Light Mode or Dark Mode choice.  
   * Remember the student's email address on the sign-in page if they check "Remember Email."  
   * Keeps the student signed in safely during their visit.  
-* Admin Password Recovery: If a student forgets their password, they can contact the Hiroba Administrator Desk. After checking their identity, the administrator resets the password and gives them a temporary password.
+* In-App Admin Account Recovery: If a student forgets their password or gets locked out, they can click "Request Account Recovery" directly on the Sign In page (`public/login.php`), select their account type (Buyer or Seller), and submit their details. The request appears directly in the Admin Desk (`Account Recovery & Unlock` tab), where the administrator verifies the matched User ID, resets the password, or unlocks the account.  
+* Philippine Time Synchronization: Both PHP (`Asia/Manila`) and the MySQL database session (`+08:00`) are aligned to Philippine Standard Time so all registrations, logins, orders, and audit timestamps record accurate AM/PM times.
 
 **4.2 Seller Approval Process**
 
@@ -104,14 +105,14 @@ Hiroba sets clear rules on allowed and banned services to protect school integri
 **4.4 Browsing the Plaza and Finding Services**
 
 * Public Plaza: Shows active services from verified sellers. Each page shows up to 24 services, with the newest listings at the top.  
-* Service Cards: Each card displays the cover photo, service title, category, fixed price, delivery days, and the verified seller's name.  
-* Search and Filter: Students can filter services by category buttons or search by typing keywords in the search box.  
-* Delivery Time Display: Every listing clearly states how many days the seller needs to finish the work (for example: "3 Days Turnaround").
+* Service Cards: Each card displays the cover photo, service title, category, fixed price, delivery days, and the verified seller's profile avatar and name.  
+* Live AJAX Search and Filter: Students can filter services by horizontally scrollable category buttons or search by typing keywords in the search box — results and pagination update dynamically via native `fetch()` AJAX without full page reloads.  
+* Delivery Time Display: Every listing clearly states how many days the seller needs to finish the work (for example: "3d Delivery").
 
 **4.5 Creating Services and Safe Image Uploads**
 
-* Service Form: Verified sellers enter a service title (up to 80 characters), category, fixed price (₱1.00 to ₱50,000.00), delivery time (1 to 30 days), description, buyer instructions, and a cover image (up to 2 MB).  
-* Privacy-Safe Image Uploads: When a student uploads a Student ID, profile photo, or service image, the system rebuilds the image file automatically. This removes hidden camera details and GPS location data to protect student privacy.  
+* Service Form: Verified sellers enter a service title (up to 80 characters), category (or create a new category inline), fixed price (₱1.00 to ₱50,000.00), delivery time (1 to 30 days), description, buyer instructions, and a cover image (up to 2 MB) with instant client-side image preview before uploading.  
+* Privacy-Safe & Persistent Image Uploads: When a student uploads a Student ID, profile avatar, or service image, the system rebuilds the image file in memory using PHP GD to permanently strip hidden camera details and GPS location data. Every processed image is also mirrored as binary data (`MEDIUMBLOB`) in the `uploaded_files` database table and automatically restored to local disk via `public/upload-serve.php` if the host filesystem resets on redeploy.  
 * Hiding Services: Sellers can hide a service instead of deleting it. Hiding removes the service from the Plaza while keeping past order records intact.
 
 **4.6 Seven-Step Order Process**
@@ -130,8 +131,9 @@ Every order follows seven clear steps from start to finish:
 
 * Locked Price and Title: When a buyer places an order, the system saves the exact title, price, and delivery days into that order. Future price edits by the seller do not affect active orders.  
 * Private Contact Details: Email addresses and contact handles stay hidden on public pages. They appear on the order page only after the seller accepts the order.  
-* Versioned Work Links: Each time the seller submits a finished link, the system saves it as a new version (v1, v2, and so on) so older links are never lost.  
-* Automatic Revision Counter: Each change request increases the order's revision count by 1\.
+* Versioned Work Links: Each time the seller submits a finished link (validated to `http://` or `https://`), the system saves it as a new version (v1, v2, and so on) so older links are never lost.  
+* Automatic Revision Counter & Visible Revision Notes: Each change request increases the order's revision count by 1 via database trigger and displays the buyer's revision instructions directly inside the Project Brief section for the seller.  
+* Real-Time Order Status Sync: Active order pages automatically poll for status updates every 10 seconds via AJAX (`order.php?id=...&ajax=status`), refreshing the view (or prompting to reload if the user is typing) so buyers and sellers stay in sync without manually pressing refresh.
 
 **4.7 Community Reporting**
 
@@ -147,13 +149,13 @@ Hiroba uses three straightforward parts that run smoothly on standard school com
 
 | System Part | Tools Used | What It Does | Why It Was Chosen |
 | :---- | :---- | :---- | :---- |
-| Screen & Design (Front End) | HTML5, Bootstrap 5, Custom CSS, JavaScript, SVG Icons | Displays pages, Light/Dark themes, service cards, and order timelines on phones and laptops. | Works immediately in any web browser without extra setup tools. |
-| Server Logic (Back End) | PHP 8.1+ on Apache (XAMPP) | Controls page access, checks sign-ins, cleans uploaded photos, and manages the 7 order steps. | Fast, reliable, and easy to run on XAMPP or standard web hosting. |
-| Database Storage | MySQL / MariaDB | Saves accounts, seller IDs, services, orders, work links, and activity logs safely. | Keeps related records organized and protects order data from errors. |
+| Screen & Design (Front End) | HTML5, Bootstrap 5.3, Custom CSS, Vanilla JavaScript (`fetch` AJAX), Chart.js, SVG Icons | Displays pages, Light/Dark themes, live search/filtering, image previews, analytics charts, and auto-syncing order timelines on phones and laptops. | Works immediately in any web browser without build tools or heavy frameworks. |
+| Server Logic (Back End) | PHP 8.2 on Apache (Docker on Render / local XAMPP) with `pdo_mysql` and `gd` | Controls page access, checks sign-ins, strips EXIF from uploaded photos, mirrors uploads to DB, and manages the 7 order steps. | Fast, reliable, and portable across local XAMPP and cloud Docker hosting. |
+| Database Storage | MySQL 8 (Aiven Cloud MySQL / local MySQL) | Saves accounts, seller IDs, services, orders, work links, persistent image BLOBs, recovery requests, and activity logs safely. | Keeps related records organized, enforces referential integrity, and runs views, triggers, and stored procedures. |
 
 **5.2 Database Tables**
 
-The database uses 12 organized tables so each type of information stays clean and separate:
+The database uses 14 organized tables so each type of information stays clean and separate:
 
 | \# | Table Name | What It Stores | Why It Is Separate |
 | :---- | :---- | :---- | :---- |
@@ -168,7 +170,9 @@ The database uses 12 organized tables so each type of information stays clean an
 | 9 | order\_status\_history | Record of every status change, who made it, when it happened, and why. | Creates a complete timeline of the order. |
 | 10 | reports | Student reports against listings, reason, details, and admin resolution. | Helps administrators review and act on rule violations. |
 | 11 | login\_logs | Record of every sign-in attempt, device details, and lockout status. | Tracks login security separately from main user accounts. |
-| 12 | audit\_logs | Record of administrator actions (approvals, rejections, account unlocks, hidden listings). | Keeps a clear history of all admin decisions. |
+| 12 | audit\_logs | Record of administrator actions (approvals, rejections, account unlocks, hidden listings, recovery resolutions). | Keeps a clear history of all admin decisions. |
+| 13 | uploaded\_files | Relative path, MIME type, binary image data (`MEDIUMBLOB`), and file size of uploaded avatars, IDs, and covers. | Mirrors uploaded images in MySQL so files auto-restore after ephemeral cloud redeploys (Render Free Tier). |
+| 14 | recovery\_requests | Requester name, email, optional Student ID, issue notes, matched `user_id`, and pending/resolved/dismissed status. | Lets locked-out students submit recovery requests directly from the Sign In page into the Admin Desk. |
 
 **5.3 Data Protection and Reliability**
 
@@ -182,13 +186,14 @@ The database uses 12 organized tables so each type of information stays clean an
 
 **5.4 Saved Database Views**
 
-Hiroba uses three saved views to combine related tables for faster page loading:
+Hiroba uses four saved views to combine related tables for faster page loading:
 
 | View Name | Tables Combined | Where It Is Used | Benefit |
 | :---- | :---- | :---- | :---- |
 | plaza\_services | services, categories, users, seller\_profiles, service\_images | Public Plaza (public/index.php) | Shows only active services from approved sellers in active categories. |
 | order\_details | orders, users (buyer), users (seller), seller\_profiles | Order Workspace (public/order.php) | Loads full order details, participant names, and contact info in one step. |
-| admin\_pending\_sellers | seller\_profiles, users | Admin Desk (public/admin.php) | Lists all pending seller applications ready for admin review. |
+| admin\_pending\_sellers | seller\_profiles, users | Admin Desk — Seller Vetting (public/admin.php) | Lists all pending seller applications ready for admin review. |
+| admin\_users\_list | users, seller\_profiles | Admin Desk — Users Directory (public/admin.php) | Lists all registered users with their role, seller accreditation status, Student ID, and account status for search and filtering. |
 
 **5.5 Automatic Database Actions (Triggers)**
 
@@ -262,8 +267,8 @@ Answer: While an order is still waiting for approval (Pending), the buyer can ca
 Q11: How does Community Reporting work?  
 Answer: Signed-in students can click "Report this service listing" on any service page, pick a reason, and write details. Administrators review pending reports in the Admin Desk and can hide rule-breaking services immediately.
 
-Q12: Why does the database have 12 tables?  
-Answer: Separating data into 12 tables keeps everything organized: buyer accounts stay clean without empty seller fields, services can hold multiple photos, work submissions keep version history, and login and admin actions have dedicated security logs.
+Q12: Why does the database have 14 tables?  
+Answer: Separating data into 14 tables keeps everything organized: buyer accounts stay clean without empty seller fields, services can hold multiple photos, work submissions keep version history, login and admin actions have dedicated security logs, uploaded images have a persistent BLOB mirror (`uploaded_files`) for cloud hosting, and account recovery requests have their own admin queue (`recovery_requests`).
 
 Q13: Why is Hiroba built with standard PHP, MySQL, and Bootstrap?  
 Answer: Using plain PHP, MySQL, and Bootstrap makes the website lightweight, fast, and easy to run on XAMPP or standard web hosts without needing extra software packages.
