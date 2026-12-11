@@ -7,11 +7,11 @@
 ## Features
 
 ### Marketplace & Discovery
-- **Plaza Feed (`public/index.php`)**: Browse active student services with live keyword search, horizontally scrollable category filter pills, pagination, and Light/Dark theme persistence.
+- **Plaza Feed (`public/index.php`)**: Browse active student services with live AJAX (`fetch`) keyword search, horizontally scrollable category filter pills, pagination without full page reloads, and Light/Dark theme persistence.
 - **Service Detail & Fixed-Price Checkout (`public/service.php`)**: View full service scope, buyer requirements, seller profile, completed order stats, and place orders with mandatory project briefs.
 
 ### Role-Based User Workflows
-- **Student Buyers (`public/dashboard.php`, `public/order.php`)**: Track purchases, review submitted cloud deliverable links, approve and complete orders, request revisions with notes, cancel eligible orders, and report policy violations (`public/report.php`).
+- **Student Buyers (`public/dashboard.php`, `public/order.php`)**: Track purchases with real-time AJAX order status syncing, review submitted cloud deliverable links, approve and complete orders, request revisions with visible revision notes, cancel eligible orders, and report policy violations (`public/report.php`).
 - **Accredited Student Sellers (`public/settings.php`, `public/service-new.php`, `public/service-edit.php`, `public/service-hide.php`)**: Apply for seller accreditation with Student ID verification, upload profile avatars and service cover images, create/edit/hide listings, accept or decline orders, and submit versioned deliverable links.
 - **Hiroba Administrators (`public/admin.php`)**:
   - **Seller Vetting**: Approve, reject (with feedback), or suspend student seller applications and inspect ID documents.
@@ -26,6 +26,7 @@
 - **Hardened Authentication (`src/auth.php`)**: `password_hash()` / `password_verify()`, CSRF token validation on all state-changing forms, HTTPOnly + SameSite cookies, 1-hour inactivity timeout with active-user keep-alive (`public/keepalive.php`), and brute-force lockout (5 failed attempts → 15-minute lock via `record_login_attempt` stored procedure).
 - **Anti-Bot & HTTP Security Hardening (`src/functions.php`, `src/layout.php`, `public/.htaccess`)**: Off-screen honeypot fields + minimum submit-time traps and sliding-window rate limiting on public registration and recovery forms, plus HTTP security headers (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and `HSTS` over HTTPS).
 - **Safe Image Processing & Persistence (`src/upload.php`, `public/upload-serve.php`)**: Validates MIME headers and dimensions, re-encodes images with PHP GD (stripping 100% of EXIF/GPS metadata), blocks PHP execution in `public/uploads/.htaccess`, and mirrors uploaded images into the `uploaded_files` (`MEDIUMBLOB`) database table with automatic disk re-caching for ephemeral hosts like Render Free Tier.
+- **Timezone Synchronization (`src/config.php`, `src/db.php`)**: Aligns both PHP (`Asia/Manila`) and MySQL session timezone (`+08:00`) so all timestamps, lockouts, and audit logs consistently record Philippine Time.
 
 ---
 
